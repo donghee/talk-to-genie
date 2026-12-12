@@ -43,12 +43,29 @@ Open `/live` over https, tap the circle, and talk. It is the `/term` page with a
 - A result is told when neither side is speaking, and again if it got lost because you interrupted.
 
 How Gemini talks and what it hands over is written in [`prompt.md`](prompt.md). It is read again for every new conversation: edit it, then reconnect.
-What Claude Code in the pane should know about a call is `NOTE` in `live.py`. It is added once, to the first job of a conversation, and
-again for every new phone call, when a browser comes back after more than two minutes, and when the pane starts a new Claude conversation (`/clear`).
+What the program in the pane should know about a call is `NOTE` in `harness.py` (and `EXTRA` in `claude_code.py`). It is added once, to the first job of a conversation, and
+again for every new phone call, when a browser comes back after more than two minutes, and when the pane starts a new conversation (`/clear` in Claude Code, `/new` in Pi).
 The agent mode in it is the default; say another one on the call to change it for that conversation.
 The tools and the limits on phone calls are in `live.py`.
 
 Settings (`GENIE_LIVE_…`): `MODEL` (the full API name, default `gemini-4-live`; see below), `VOICE` (`Kore`), `PROMPT` (another prompt file), `MIC_SINK`, `SPEAKER`.
+
+### Another harness instead of Claude Code
+
+The pane may also run [Pi](https://github.com/earendil-works/pi): start `pi` in a tmux pane and run `talk-to-genie live start <that pane>`, or quit Claude Code and start Pi in the
+same pane while live is on. Live sees which one is running. `ask_quick` still starts Claudes; the skills and the agent mode in the note are only for Claude Code.
+
+`harness.py` does everything they share (typing a job, waiting, finding the answer, the note). A harness is one small file that says how it differs:
+
+| | [`claude_code.py`](claude_code.py) | [`pi.py`](pi.py) |
+|---|---|---|
+| `command`: what tmux calls it | `claude` | `pi` |
+| `working()` | status file in `~/.claude/sessions`, else the screen | the line above the input box (`BUSY`) |
+| `session()`, `records()` | `~/.claude/projects/*/ID.jsonl` | `~/.pi/agent/sessions/*/*.jsonl` |
+| `said()`: its words in one record | `text`, `tool_use` | `text`, `toolCall` |
+
+To add one, write such a file and put it in `kinds()` in `harness.py`. `python3 harness.py PANE` tells what runs in a pane, `python3 test_harness.py` checks
+the reading of records, and `python3 test_harness.py PANE` gives the harness in that pane a real job.
 
 ### Qwen instead of Gemini
 
