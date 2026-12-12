@@ -33,7 +33,7 @@ async def model():
     async def step(s, text, sec=9):
         L.wrote = time.monotonic(); log.append("나: " + text); await s.send_realtime_input(text=text); await asyncio.sleep(sec); L.flush()
     async with L.client.aio.live.connect(model=live.MODEL, config=L.config()) as s:
-        L.session = s; L.ready.set(); out = L.flush
+        L.session = s; L.ready.set()
         def flush(*w):
             if t := L.said["지니"].strip(): log.append("지니: " + t)
             L.said.update({"나": "", "지니": ""}); L.player.clear()
@@ -42,7 +42,7 @@ async def model():
             while True: await s.send_realtime_input(audio=types.Blob(data=bytes(1280), mime_type="audio/pcm;rate=16000")); await asyncio.sleep(.04)
         ts = [asyncio.create_task(mic()), asyncio.create_task(L.hear(s))]
         await step(s, "나한테 전화 좀 걸어 줘."); a = len(dialed)
-        await step(s, "끝자리 이이이이 번으로.", 12); b = len(dialed)
+        await step(s, "끝자리 이이이이 번으로.", 12)
         await step(s, "응, 걸어 줘.", 12); c = list(dialed)
         for t in ts: t.cancel()
     print("\n".join("  " + l for l in log))

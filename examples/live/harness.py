@@ -5,11 +5,11 @@
   BUSY                일하는 동안 화면 아래쪽에 보이는 글 (정규식). 더 확실한 방법이 있으면 working() 을 다시 쓴다
   session()           지금 대화의 이름. 바뀌면 새 대화로 보고 안내(NOTE)를 다시 준다
   records(sid, mark)  대화 기록의 줄들
+  fresh()             (필요하면) 새 대화인데 session() 으로는 아직 모르는 때
   said(record)        그 줄에서 하네스가 한 말: 글은 str, 도구를 쓴 곳은 None
 
 이 창에서 도는 것이 무엇인지 보기: python3 harness.py <tmux 대상>"""
 import asyncio, json, logging, os, re, sys, time
-from pathlib import Path
 
 TASK_SEC = 900                                # 답을 기다리는 시간
 log = logging.getLogger("live")
@@ -31,12 +31,13 @@ class Harness:
     """일하는 중에도 바로 입력한다. 하던 일 사이에 볼지, 끝난 뒤에 볼지는 하네스가 정한다."""
     name = command = BUSY = ""
     ENTER = "Enter"                           # 넣은 글을 보내는 키
-    # 처음 한 번 알려 주는 말. 대화마다, 새 전화마다 첫 일에만 붙인다. 하네스마다 다른 것은 EXTRA 에 쓴다
+    # 처음 한 번 알려 주는 말. 대화마다, 새 전화마다 첫 일에만 붙이고, 그다음 일에는 BRIEF 를 붙인다. 하네스마다 다른 것은 EXTRA 에 쓴다
     NOTE = """Live call: from now on, [Call …] marks what the user says on a call.
 Answer short and speakable, in the language of the job. Never put secrets in the answer: it is read aloud by another model.
 Show evidence of changes here.
 The words went through speech recognition: if a job looks garbled, or deletes, sends or pays something, ask back first."""
     EXTRA = ""
+    BRIEF = "Live call: short spoken answer in the same language. Show evidence of changes here."      # 그다음 일마다 붙이는 짧은 말
 
     def __init__(self, target):
         self.target, self.typing, self.told, self.asked, self.briefed = target, asyncio.Lock(), None, 0, ""      # asked: 답을 기다리는 일의 수
@@ -45,6 +46,7 @@ The words went through speech recognition: if a job looks garbled, or deletes, s
     def records(self, sid, mark): raise NotImplementedError
     def said(self, record): raise NotImplementedError
 
+    async def fresh(self): return False      # 방금 새 대화를 시작했는데 session() 으로는 아직 알 수 없으면 True
     async def running(self): return await pane(self.target, "pane_current_command") == self.command
     async def working(self): return bool(re.search(self.BUSY, "\n".join((await screen(self.target)).splitlines()[-8:])))
 
@@ -66,7 +68,7 @@ The words went through speech recognition: if a job looks garbled, or deletes, s
     async def note(self):
         """첫 일에 붙일 말. 이미 알려 줬으면 빈 글. 새 대화나 새 전화이거나 창의 하네스가 새 대화를 시작했으면(/clear, /new) 다시 알려 준다."""
         sid = await self.session() or "?"
-        if sid == self.briefed: return ""
+        if sid == self.briefed and not await self.fresh(): return ""
         self.briefed = sid
         return " (" + " ".join(f"{self.NOTE} {self.EXTRA}".split()) + ")"
 
@@ -97,7 +99,7 @@ The words went through speech recognition: if a job looks garbled, or deletes, s
         if not await self.running(): return f"터미널에서 {self.name} 이(가) 돌고 있지 않다"
         async with self.typing:
             mark = "[Call %s]" % time.strftime("%H:%M:%S")
-            note = await self.note(); await self.type(f"{mark} {task}{note}")
+            note = await self.note(); await self.type(f"{mark} {task}{note or f' ({self.BRIEF})'}")
             log.info("job %s %s", mark, task); start = time.monotonic()
             await asyncio.sleep(1)                              # 같은 초에 둘을 맡기면 표시가 겹친다
             if note: self.briefed = await self.session() or "?"      # Pi 는 첫 일을 받고서야 대화에 이름이 생긴다

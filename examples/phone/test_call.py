@@ -3,7 +3,7 @@
 # dependencies = ["websockets>=15", "edge-tts"]
 # ///
 """kat 흉내 클라이언트. 실제 시간 속도로 음성을 보내고, 받은 답을 다시 받아써서 보여 준다."""
-import asyncio, base64, json, os, sys, time
+import asyncio, base64, json, sys, time
 from websockets.asyncio.client import connect
 import auth, phone_server as server      # 서버는 GENIE_PHONE_MODE=claude 로 띄운다
 

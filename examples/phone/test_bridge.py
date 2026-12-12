@@ -147,7 +147,7 @@ async def main():
     await asyncio.sleep(0.5); recs = sorted(Path(tmp.name, "rec").glob("*.wav")); last = recs[-1] if recs else None
     if last:
         with wave.open(str(last)) as w: x = array("h", w.readframes(w.getnframes())); shape = (w.getnchannels(), w.getframerate())
-        mid = len(x) // 2 * 2; them, ours = x[0:mid:2], x[1:mid:2]; best = lambda p, f: max(power(p[i:i + 8000], f) for i in range(0, max(1, len(p) - 8000), 4000))
+        mid = len(x) // 2 * 2; them, ours = x[0:mid:2], x[1:mid:2]
         at = max(range(0, max(1, len(ours) - 8000), 2000), key=lambda i: power(ours[i:i + 8000], 1000))      # 안내 말이 아니라 시험음이 들린 1초
         t, o = them[at:at + 8000], ours[at:at + 8000]; v = [round(power(*a)) for a in ((t, 500), (o, 1000), (t, 1000), (o, 500))]; print("  녹음 왼쪽500·오른쪽1000·왼쪽1000·오른쪽500", v, shape)
         res["통화를 녹음한다 (왼쪽 상대, 오른쪽 우리)"] = shape == (2, 8000) and v[0] > 6000 and v[1] > 500 and v[2] < 100 and v[3] < 100

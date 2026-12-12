@@ -1,15 +1,11 @@
 """Claude Code. 상태와 기록은 ~/.claude 의 파일에서 읽는다. 공식 문서에 없는 파일이라, 상태가 없으면 화면으로 대신한다."""
-import json, sys
+import json
 from pathlib import Path
 from harness import Harness, pane
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "parallel-assistant"))
-import parallel
 
 class ClaudeCode(Harness):
     name, command, BUSY = "Claude", "claude", "esc to interrupt"
-    # 에이전트 모드는 여기 적힌 것이 기본이고, 통화에서 말로 바꿀 수 있다
-    EXTRA = f"""Skills this needs: pickle and auto-login. Load them now if this conversation has not yet.
-Agents: {parallel.SHOW} unless the user chose otherwise."""
+    EXTRA = "Skills this needs: pickle and auto-login. Load them now if this conversation has not yet."
 
     async def state(self):
         """이 창의 Claude Code 가 ~/.claude/sessions 에 적어 두는 상태 (sessionId, status: busy·idle …)."""

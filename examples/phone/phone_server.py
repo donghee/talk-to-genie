@@ -3,7 +3,7 @@
 # dependencies = ["websockets>=15", "edge-tts"]
 # ///
 """kat 전화(Stream WebSocket) <-> Claude Code 또는 talk-to-genie 중계 서버. 사용법은 README.md."""
-import asyncio, base64, fcntl, hmac, io, json, logging, os, re, shutil, sys, time, urllib.parse, urllib.request, uuid, wave
+import asyncio, base64, fcntl, hmac, io, json, logging, os, re, sys, time, urllib.parse, urllib.request, uuid, wave
 from array import array
 from pathlib import Path
 

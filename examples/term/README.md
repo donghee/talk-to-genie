@@ -20,7 +20,8 @@ WebSocket (`/tty/ws`) that runs `tmux attach -t <target>` in a pty for each brow
 - Linux with PipeWire/PulseAudio, `tmux`, `uv`, `jq`, `mpv`
 - Internet once: the first start downloads pinned xterm.js files from the npm registry into `vendor/`
 - talk-to-genie itself (`talk-to-genie` on PATH)
-- Claude Code, run **inside tmux**
+- Claude Code, run **inside tmux**. With [Pi](https://github.com/earendil-works/pi) the terminal works, but not the voice loop below (it uses Claude Code's voice input and hooks):
+  talk to Pi with [talk-to-genie live](../live)
 - A Nerd Font on the Linux machine (for the status line icons, see below)
 
 The voice loop uses the small scripts in [`claude/`](claude/):
@@ -100,7 +101,7 @@ touch ~/.claude/tts-no-autotap    # speak, but don't start recording again
 EDGE_VOICE=ko-KR-SunHiNeural      # edge-tts voice (set it in the environment Claude Code runs in)
 ```
 
-Each answer costs one short `claude -p --model haiku` call. Log: `~/.cache/claude-tts-simple.log` (private to you).
+Each answer costs one short `claude -p --model haiku` call (billed to the API if Claude Code was started with `ANTHROPIC_API_KEY` set). Log: `~/.cache/claude-tts-simple.log` (private to you).
 
 Privacy: the answer text goes to Anthropic for the summary (`claude -p`), and the summary goes to Microsoft's
 online speech service (edge-tts) to be spoken. Don't use the hook if your answers must not leave the machine.

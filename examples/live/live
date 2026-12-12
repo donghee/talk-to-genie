@@ -16,7 +16,7 @@ quiet_off(){ local f; for f in "${OFF[@]}"; do grep -qsx genie-live "$f" && rm -
 
 case "$1" in
   start)
-    export PARALLEL_SHOW=${PARALLEL_SHOW:-float}      # 에이전트를 보여 주는 모양: ask_quick 의 조사와, 이 창의 Claude 가 띄우는 에이전트 둘 다
+    export PARALLEL_SHOW=${PARALLEL_SHOW:-float}      # ask_quick 의 조사를 보여 주는 모양
     case "$PARALLEL_SHOW" in float|team|background) ;; *) echo "PARALLEL_SHOW must be float, team or background: $PARALLEL_SHOW"; exit 1 ;; esac
     T=$(tmux display-message -p -t "${2:-$TMUX_PANE}" '#{pane_id}' 2>/dev/null)
     WHO=$([ -n "$T" ] && python3 -B "$E/harness.py" "$T") || { echo "Not a tmux pane running a harness live can use: ${2:-$TMUX_PANE} ($(python3 -B "$E/harness.py"))"; exit 1; }

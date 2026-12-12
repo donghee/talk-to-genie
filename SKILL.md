@@ -1,6 +1,6 @@
 ---
 name: talk-to-genie
-description: Use a web browser (phone, tablet or another computer) as a Linux speaker and microphone over WebRTC with the `talk-to-genie` command (PipeWire virtual devices RTC-Speaker / RTC-Mic). Use when the user wants to hear Linux audio in a browser or on their phone, use a browser's microphone as a Linux microphone, route Linux sound to/from a browser, or asks about "talk-to-genie", "RTC-Speaker", "RTC-Mic", "폰으로 소리", "폰 마이크", "휴대폰 스피커", or wants a live voice conversation ("라이브 켜 줘", "talk-to-genie live", "실시간으로 대화하자"), or wants Claude to place a phone call ("전화 걸어 줘", "나한테 전화해 줘", "010-…로 전화해 줘").
+description: Use a web browser (phone, tablet or another computer) as a Linux speaker and microphone over WebRTC with the `talk-to-genie` command (PipeWire virtual devices RTC-Speaker / RTC-Mic). Use when the user wants to hear Linux audio in a browser or on their phone, use a browser's microphone as a Linux microphone, route Linux sound to/from a browser, or asks about "talk-to-genie", "RTC-Speaker", "RTC-Mic", "폰으로 소리", "폰 마이크", "휴대폰 스피커", or wants a live voice conversation ("라이브 켜 줘", "talk-to-genie live", "실시간으로 대화하자"), or wants the agent to place a phone call ("전화 걸어 줘", "나한테 전화해 줘", "010-…로 전화해 줘").
 ---
 
 # talk-to-genie
@@ -13,25 +13,27 @@ The browser page plays RTC-Speaker and sends its microphone to RTC-Mic over WebR
 
 ```bash
 talk-to-genie status   # virtual devices, server, default output/input
-talk-to-genie start    # create RTC-Speaker / RTC-Mic and start the server (:8790 http, :8791 https)
+talk-to-genie start    # everything: server, /term, phone, live, attached to this pane (leaves it alone if all is on already)
+talk-to-genie server   # audio only: create RTC-Speaker / RTC-Mic and start the server (:8790 http, :8791 https)
 talk-to-genie all      # make RTC-Speaker / RTC-Mic the default output and input (previous ones are saved)
 talk-to-genie local    # restore the saved default output and input
 talk-to-genie term     # /term: WebRTC button + tmux terminal (stop: talk-to-genie term stop)
 talk-to-genie phone    # answer the 070 number, /phone: call link + terminal (stop: talk-to-genie phone stop)
 talk-to-genie phone call <number>   # call out from the 070 number (allowed numbers only; costs money)
-talk-to-genie live     # /live: Gemini Live talks, this Claude Code pane works (stop: talk-to-genie live stop)
+talk-to-genie live     # /live: Gemini Live talks, this pane (Claude Code or Pi) works (stop: talk-to-genie live stop)
 talk-to-genie test     # 2 s test tone on RTC-Speaker
-talk-to-genie stop     # stop the server, remove the virtual devices, restore defaults
+talk-to-genie stop     # stop everything: live, phone, the server (with /term); remove the virtual devices, restore defaults
 talk-to-genie cert     # one-time https certificate for the microphone page (see below)
 ```
 
 `start` prints the URLs. The server runs with `uv run --script server.py`; dependencies are declared inline, no venv.
 
 `/talk-to-genie term` and `/talk-to-genie phone`: the user has asked for that page, so just run the command from your own shell (it attaches
-this Claude Code pane). **Always tell the user the addresses it prints** ("접속 주소", for `live` "Addresses"): the page they asked for first, outside (https) before
+this pane). **Always tell the user the addresses it prints** ("접속 주소", for `live` "Addresses"): the page they asked for first, outside (https) before
 home (http), then the 070 number if the phone is on. Do this every time, also when it was already running (`talk-to-genie phone status` prints them too). Both use one server (`examples/pages.py`):
 `/` is the plain WebRTC page, `/term` the terminal, `/phone` the call page, all open at the same time. When a microphone or a call
-connects on any of them, `voice_tap.py` turns on Claude voice input and checks that it really started (log lines `voice-tap:`). `term` leaves a running phone
+connects on any of them, `voice_tap.py` turns on Claude voice input and checks that it really started (log lines `voice-tap:`). **Pi has no voice input**: from a Pi
+pane these two pages only show the terminal and take typed text, so offer `talk-to-genie live` to someone who wants to talk. `term` leaves a running phone
 alone; `phone` restarts it, which drops a call in progress (check `ss -Htn state established '( sport = :8792 )'` first).
 `stop` of either turns the phone off and leaves only `/`. There is no login: if the pages are reachable from outside through nginx,
 say so in one line.
@@ -57,7 +59,7 @@ The request itself is the approval: run `talk-to-genie phone call <number>` with
    Whether both directions work is confirmed only when the user speaks over it.
 
 - Never redial on your own. After a timeout or "응답을 못 받았어요" the phone may already be ringing; tell the user and let them decide.
-- Only allowed numbers work, because whoever answers can talk to Claude on this machine. Don't add a number (`owner-add`) just to make
+- Only allowed numbers work, because whoever answers can talk to the agent on this machine. Don't add a number (`owner-add`) just to make
   a call go through: it also lets that number call in. Say so and ask.
 - It is not for talking to someone else through the browser: the other side hears this machine, not the browser's microphone.
 - Nothing hangs up the call for the user; they hang up themselves (30 minutes at most).
@@ -66,8 +68,8 @@ The request itself is the approval: run `talk-to-genie phone call <number>` with
 
 1. `T=~/src/github.com/donghee/talk-to-genie/examples/term/term` (not on PATH), then `$T status`.
    If the server or the terminal view is off, start with the terminal view: `$T start`.
-   Run it from your own shell: it attaches the pane it is run in (`$TMUX_PANE`), i.e. this Claude Code pane.
-   Use plain `talk-to-genie start` only if the user asks for audio without the terminal.
+   Run it from your own shell: it attaches the pane it is run in (`$TMUX_PANE`), i.e. the one you are running in.
+   Use `talk-to-genie server` only if the user asks for audio without the terminal.
 2. Tell the user the URL: `http://<ip>:8790` to listen only, `https://<ip>:8791` for listening + microphone.
 3. The user opens it in a browser and **taps the circle once**. The user has to do this step.
 4. If the user wants all Linux sound and mic to go through the browser: `talk-to-genie all`. To undo: `talk-to-genie local`.
@@ -108,7 +110,7 @@ If the IP or hostname changes, run `talk-to-genie cert -f` and install the new C
 
 ## Examples
 
-- `examples/term/term start [--read-only] [tmux target]` (the default way to start, see Typical flow) shows the tmux pane it was run in (or the given target) under the button (Claude Code output, voice input typed into it). The browser can type unless `--read-only`. `stop` goes back to the plain server. Reload the page after either.
+- `examples/term/term start [--read-only] [tmux target]` (the default way to start, see Typical flow) shows the tmux pane it was run in (or the given target) under the button (its output; in Claude Code also voice input typed into it). The browser can type unless `--read-only`. `stop` goes back to the plain server. Reload the page after either.
 - Anyone on the network who opens the page sees the terminal, and can type into it without `--read-only`. Say so before starting it.
 - `examples/phone/phone start [--read-only] [tmux target]` replaces the WebRTC button with a link that calls a
   070 number (kat); the call is bridged to RTC-Mic / RTC-Speaker. The user must run `setup` first in their own terminal (it asks
@@ -120,13 +122,13 @@ If the IP or hostname changes, run `talk-to-genie cert -f` and install the new C
   `webcat` Chrome live through bsk, then `webcat list`, `click`, `scroll`, `back`. They open a floating tmux pane on every attached
   terminal that can draw it (talk-to-genie term browsers, kitty, ghostty; exits 3 if there is none). webcat leaves login and payment
   pages grey and slows bsk down, so run `webcat close` before delicate browser work. Run them from
-  the Claude pane. Otherwise use file-preview. An attached terminal does not mean the user is looking
+  your own pane. Otherwise use file-preview (Claude Code only). An attached terminal does not mean the user is looking
   at it, so don't decide from that.
 
 ## Rules for the agent
 
 - Never print, copy, or commit `certs/server.key`. `certs/` is git-ignored; keep it that way.
 - Changing the default output/input (`all`, `local`, `stop`) changes what the user hears and which mic every app uses. Say so before doing it, and say how to undo it.
-- `talk-to-genie stop` and server restarts disconnect the browser. Tell the user to reload and tap again.
+- `talk-to-genie stop` also ends a running live conversation and a phone call. It and server restarts disconnect the browser. Tell the user to reload and tap again.
 - Don't kill the server with `pkill -f <pattern>`: the pattern can match your own shell. Use `talk-to-genie stop` or the PID in `server.pid`.
 - Linux only (PipeWire/PulseAudio `pactl`, `parec`, `pacat`). It does not run on macOS as is.

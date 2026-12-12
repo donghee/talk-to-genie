@@ -1,7 +1,8 @@
 #!/bin/bash
 # talk-to-genie: 리눅스 소리 ↔ 브라우저(WebRTC). 가상 스피커 "RTC-Speaker" + 가상 마이크 "RTC-Mic" + 서버(server.py)
-#   talk-to-genie start     가상 스피커를 만들고 서버를 띄운다 → 브라우저에서 주소 열기
-#   talk-to-genie stop      서버를 끄고 가상 스피커를 지운다 (기본 출력도 원래대로)
+#   talk-to-genie start [tmux 대상]   모두 켠다: 서버, /term, 전화, live. 일은 이 tmux 창(또는 대상)의 Claude Code 나 Pi 가 한다
+#   talk-to-genie server    가상 스피커를 만들고 서버만 띄운다 (소리만, / 페이지) → 브라우저에서 주소 열기
+#   talk-to-genie stop      모두 끈다: live, 전화, 서버(/term 포함). 가상 스피커도 지운다 (기본 출력도 원래대로)
 #   talk-to-genie status
 #   talk-to-genie all       모든 소리를 브라우저로 (기본 출력을 RTC-Speaker 로, 기본 입력을 RTC-Mic 로)
 #   talk-to-genie local     원래 스피커·마이크로 되돌림
@@ -9,7 +10,7 @@
 #   talk-to-genie phone     070 전화 서비스와 /phone 페이지를 켠다
 #   talk-to-genie phone call 전화번호   070 번호로 전화를 건다 (허용한 번호로만, 통화료가 나온다)
 #                       둘 다 / 는 원래 페이지, /term 과 /phone 이 함께 열린다. 끄기: talk-to-genie term|phone stop
-#   talk-to-genie live      라이브 모델이 대화하고 일은 이 tmux 창의 Claude 에게 맡긴다 (실험). 전화도 함께 켠다. 끄기: talk-to-genie live stop
+#   talk-to-genie live      라이브 모델이 대화하고 일은 이 tmux 창의 Claude Code 나 Pi 에게 맡긴다 (실험). 전화도 함께 켠다. 끄기: talk-to-genie live stop
 #   talk-to-genie test      시험음 2초를 RTC-Speaker 로 재생
 #   talk-to-genie cert      https(마이크)용 인증서를 만든다: 이 컴퓨터 이름·IP 로만 쓸 수 있게 제한한 CA + 서버 인증서.
 #                       CA 키는 만든 직후 지운다. certs/ca.crt 를 휴대폰에 설치하고 신뢰로 켠다
@@ -48,7 +49,13 @@ case "$1" in
     openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 397 -out server.crt -extfile ext.cnf 2>/dev/null
     openssl verify -CAfile ca.crt server.crt >/dev/null && shred -u ca.key && rm -f server.csr ca.srl ext.cnf && chmod 600 server.key )
     echo "인증서 만듦: $C (이름 $H, IP $IP). 폰에서 http://$IP:$PORT/ca.crt 받아 설치 → 인증서 신뢰 설정에서 켜기" ;;
-  start)
+  start)   # live start 가 전화와 /term 도 켠다. 이미 다 켜져 있으면 그대로 둔다(통화와 대화가 끊기지 않게)
+    if curl -fs -m 3 "http://127.0.0.1:$PORT/live/status" | grep -q '"on": true' && { "$D/examples/phone/phone" status | grep -q '전화: 받는 중' || ! python3 "$D/examples/phone/auth.py" ready >/dev/null 2>&1; }; then
+      echo "이미 모두 켜져 있어요. 다른 창에 붙이려면 stop 한 뒤 그 창에서 start"; "$0" phone status; exit 0; fi
+    "$0" live start ${2:+"$2"} && exec "$0" phone status
+    running || "$0" server      # tmux 밖이면 소리만이라도 켠다
+    echo "live 는 못 켰어요 (이유는 위에). Claude Code 나 Pi 가 도는 tmux 창에서 실행하세요. 켜진 것:"; "$0" phone status; exit 1 ;;
+  server)   # term 과 phone 도 이것으로 서버를 띄운다
     [ -n "$(sink_id)" ] || pactl load-module module-null-sink sink_name=rtc_speaker \
       sink_properties=device.description=RTC-Speaker rate=48000 channels=2 >/dev/null
     mic_up
@@ -59,13 +66,15 @@ case "$1" in
     fi
     running && echo "켜짐: 스피커 http://$(ip_addr):$PORT · 마이크까지 https://$(ip_addr):8791 (입력 장치 이름: RTC-Mic)" \
             || { echo "서버 시작 실패 — $LOG"; tail -5 "$LOG"; exit 1; } ;;
-  stop)
-    running && kill "$(cat "$PIDF")"; rm -f "$PIDF"
+  stop)   # live 와 전화가 가상 장치와 서버를 쓰므로 그것부터 끈다
+    "$D/examples/live/live" stop >/dev/null; "$D/examples/phone/phone" off
+    if running; then kill "$(cat "$PIDF")"; for i in $(seq 50); do running || break; sleep 0.1; done; fi
+    rm -f "$PIDF" "$D/examples/term/term.target"
     [ -f "$PREV" ] && set_default sink "$(cat "$PREV")" 2>/dev/null && rm -f "$PREV"
     [ -f "$PREVSRC" ] && set_default source "$(cat "$PREVSRC")" 2>/dev/null && rm -f "$PREVSRC"
     for m in $(mic_ids | sort -rn); do pactl unload-module "$m"; done
     m=$(mod_id); [ -n "$m" ] && pactl unload-module "$m"
-    echo "꺼짐 (가상 스피커 제거, 기본 출력: $(pactl get-default-sink))" ;;
+    echo "모두 꺼짐: live, 전화, 서버(터미널 페이지) (가상 스피커 제거, 기본 출력: $(pactl get-default-sink))" ;;
   all)
     [ -n "$(sink_id)" ] || { echo "먼저 start"; exit 1; }
     cur=$(pactl get-default-sink); [ "$cur" != rtc_speaker ] && echo "$cur" > "$PREV"

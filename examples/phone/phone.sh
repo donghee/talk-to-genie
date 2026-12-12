@@ -21,8 +21,8 @@ if [ "$MODE" = claude ]; then
   [ -f ~/.claude/skills/pickle/SKILL.md ] || die "pickle 스킬이 없어요"
 else
   SRC=${GENIE_PHONE_BRIDGE_SOURCE:-rtc_speaker.monitor}; SNK=${GENIE_PHONE_BRIDGE_SINK:-rtc_mic_sink}
-  pactl list short sources | cut -f2 | grep -Fqx -- "$SRC" || die "$SRC 가 없어요. 먼저 talk-to-genie start 를 실행하세요"
-  pactl list short sinks | cut -f2 | grep -Fqx -- "$SNK" || die "$SNK 가 없어요. 먼저 talk-to-genie start 를 실행하세요"
+  pactl list short sources | cut -f2 | grep -Fqx -- "$SRC" || die "$SRC 가 없어요. 먼저 talk-to-genie server 를 실행하세요"
+  pactl list short sinks | cut -f2 | grep -Fqx -- "$SNK" || die "$SNK 가 없어요. 먼저 talk-to-genie server 를 실행하세요"
 fi
 (exec 3<>/dev/tcp/127.0.0.1/$PORT) 2>/dev/null && die "$PORT 포트를 이미 쓰고 있어요"
 if [ $REGISTER = 1 ]; then python3 auth.py ready || die "설정이 덜 됐어요. 먼저 talk-to-genie phone setup 을 실행하세요"; P=$(python3 auth.py check-kat) || die "$P"; else python3 auth.py setup || exit 1; fi

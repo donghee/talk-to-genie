@@ -6,9 +6,9 @@
 브라우저 마이크 소리를 받아 가상 마이크(rtc_mic)로 넣는다.
 
 브라우저에서 http://<이 컴퓨터>:8790 (마이크까지는 https://<이 컴퓨터>:8791) 을 열고 ▶ / 🎙 를 누른다. 앱 설치 없음.
-실행: talk-to-genie start   (가상 스피커가 없으면 만들고 이 서버를 띄운다)
+실행: talk-to-genie server   (가상 스피커가 없으면 만들고 이 서버를 띄운다)
 """
-import asyncio, fractions, json, logging, os, ssl, time
+import asyncio, fractions, logging, os, ssl
 from aiohttp import web
 from aiortc import RTCPeerConnection, RTCSessionDescription, RTCConfiguration, MediaStreamTrack
 from aiortc.contrib.media import MediaRelay
@@ -256,6 +256,6 @@ def run(app):
 
 if __name__ == "__main__":
     import voice_tap
-    app = make_app()    # talk-to-genie start 를 실행한 tmux 창이 Claude 창이면, 마이크가 연결될 때 녹음을 켠다 (끄기: GENIE_VOICE_TAP=0)
+    app = make_app()    # talk-to-genie server 를 실행한 tmux 창이 Claude 창이면, 마이크가 연결될 때 녹음을 켠다 (끄기: GENIE_VOICE_TAP=0)
     app.middlewares.append(voice_tap.on_webrtc(voice_tap.find("GENIE_VOICE_TAP"), os.environ.get("TMUX_PANE", ""), log, pcs))
     run(app)

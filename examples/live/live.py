@@ -41,14 +41,14 @@ OTHER = """
 ## 지금 터미널에서 일하는 것
 
 지금 터미널에는 Claude 가 아니라 {name} 이(가) 돌고 있다. 위에서 '터미널의 Claude'라고 한 것은 {name} 이고, ask_claude 로 맡기면 {name} 이(가) 한다.
-사용자에게도 {name} 이라고 말한다. 터미널의 Claude 가 쓰는 스킬과 에이전트 모드는 쓸 수 없다. ask_quick 은 그대로 새 Claude 가 한다.
+사용자에게도 {name} 이라고 말한다. pickle 과 auto-login 스킬은 {name} 도 파일을 읽어서 쓴다. 에이전트 모드(float, team, background, panel)는 Claude 만 바꿀 수 있다. ask_quick 은 그대로 따로 띄운 새 일꾼이 한다.
 """
 TOOLS = [{"function_declarations": [
     {"name": "ask_claude", "behavior": "NON_BLOCKING",
      "description": "tmux 터미널의 Claude 에게 맡긴다. 이 컴퓨터를 만져야 하거나(파일, 코드, 실행, 설정, 메일, 일정, 브라우저, 영상과 소리) 앞 대화를 알아야 하는 일만. 나머지는 ask_quick. 앞일이 안 끝났으면 기다릴 수 있다.",
      "parameters": {"type": "OBJECT", "properties": {"task": {"type": "STRING", "description": "맡길 일. 한국어로, 그것만 읽고도 알 수 있게"}}, "required": ["task"]}},
     {"name": "ask_quick", "behavior": "NON_BLOCKING",
-     "description": "일을 맡기는 기본 도구. 새 Claude 가 바로 시작하고, 여러 개를 한꺼번에 맡길 수 있다. 검색, 뉴스, 사실 확인, 비교, 설명, 글쓰기, 설계와 조언. 이 컴퓨터를 만지지 못하고 앞 대화를 모른다. 못 하는 일이면 저절로 ask_claude 로 넘어간다.",
+     "description": "일을 맡기는 기본 도구. 새 일꾼이 바로 시작하고, 여러 개를 한꺼번에 맡길 수 있다. 검색, 뉴스, 사실 확인, 비교, 설명, 글쓰기, 설계와 조언. 이 컴퓨터를 만지지 못하고 앞 대화를 모른다. 못 하는 일이면 저절로 ask_claude 로 넘어간다.",
      "parameters": {"type": "OBJECT", "properties": {"task": {"type": "STRING", "description": "맡길 일. 한국어로, 앞 대화를 몰라도 그것만 읽고 알 수 있게"}}, "required": ["task"]}},
     {"name": "read_terminal", "behavior": "NON_BLOCKING", "description": "tmux 터미널에 지금 보이는 화면을 읽는다.",
      "parameters": {"type": "OBJECT", "properties": {}}},
@@ -141,7 +141,7 @@ async def calls():
 class Live:
     def __init__(self):
         self.client = live_model.client(Path(__file__).resolve().parent, MODEL)
-        self.agent, self.quick_claude, self.player, self.phone = harness.kinds()[0](TARGET), parallel.Parallel(QUICK_STYLE, pane=TARGET), Player(), Phone()
+        self.agent, self.quick, self.player, self.phone = harness.kinds()[0](TARGET), parallel.Parallel(QUICK_STYLE, pane=TARGET), Player(), Phone()
         self.ended, self.calls = 0.0, set()
         self.session, self.ready, self.handle, self.jobs, self.said = None, asyncio.Event(), None, set(), {"나": "", "지니": ""}
         self.prompt = PROMPT.read_text()      # 파일이 없으면 켤 때 바로 안다
@@ -169,11 +169,11 @@ class Live:
             await self.pick()
             if fc.name == "ask_claude": result = await self.agent.ask(args.get("task", ""))
             elif fc.name == "ask_quick":
-                self.quick_claude.cwd = (await run("tmux", "display-message", "-p", "-t", TARGET, "#{pane_current_path}")).strip() or None      # Claude 가 이미 도는 폴더라 신뢰를 다시 묻지 않는다
-                a = await self.quick_claude.ask(args.get("task", ""))
+                self.quick.cwd = (await run("tmux", "display-message", "-p", "-t", TARGET, "#{pane_current_path}")).strip() or None      # Claude 가 이미 도는 폴더라 신뢰를 다시 묻지 않는다
+                a = await self.quick.ask(args.get("task", ""))
                 if a.kind == "ANSWER":
                     self.job(self.agent.show(args.get("task", ""), a.detail, parallel.OUT))
-                    result = f"끝났다. 자세한 내용은 터미널의 {self.agent.name} 창에도 나온다. Claude 의 답:\n" + a.spoken
+                    result = f"끝났다. 자세한 내용은 터미널의 {self.agent.name} 창에도 나온다. 답:\n" + a.spoken
                 else: result = await self.agent.ask(args.get("task", ""))      # 못 하는 일은 터미널의 하네스에게
             elif fc.name == "read_terminal": result = (await harness.screen(TARGET))[-4000:]
             elif fc.name == "press_key" and args.get("key") in KEYS:

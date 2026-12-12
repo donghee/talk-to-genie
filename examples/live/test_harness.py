@@ -28,7 +28,21 @@ def records():
             add("user", M + " 세어 줘"); ok &= read() == ""
             add("assistant", "볼게요", None); add("toolResult" if kind is Pi else "user", "3"); ok &= read() == ""
             add("assistant", "세 개예요"); res[f"{kind.name}: 도구를 쓴 뒤의 마지막 답만 읽는다"] = ok and read() == "세 개예요"
+        if kind is Pi: res["Pi: 화면으로 새 대화를 안다"], res["Pi: 끊긴 일에 다음 일의 답을 주지 않는다"] = asyncio.run(fresh()), aborted()
     return res
+
+async def fresh():
+    async def screen(target): return shown
+    async def no(self): return False
+    import pi as m; old, m.screen, Pi.working = (m.screen, Pi.working), screen, no; seen = []
+    for shown in ("/tmp\n0.0%/1.0M (auto)   (deepseek) x", "/tmp\n↑564 ↓276 $0.001 0.0%/1.0M (auto)   (deepseek) x"): seen.append(await Pi("x").fresh())
+    m.screen, Pi.working = old; return seen == [True, False]
+
+def aborted():
+    line = lambda role, text, **k: json.dumps({"type": "message", "message": {"role": role, "content": [{"type": "text", "text": text}], **k}}, ensure_ascii=False)
+    h = Pi("x"); lines = [line("user", M + " 하나"), line("assistant", "", stopReason="aborted"), line("user", "둘"), line("assistant", "둘의 답", stopReason="stop")]
+    h.records = lambda sid, mark: h.until_next(lines, mark)
+    return h.answer("S", M) == ""
 
 async def real(target):
     h = await harness.find(target)

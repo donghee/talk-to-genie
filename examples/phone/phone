@@ -27,7 +27,7 @@ case "$1" in
     [ $REG = 0 ] || python3 "$E/auth.py" ready || { echo "먼저 설정하세요: $E/phone setup"; exit 1; }
     phone_off; rm -f "$E/../term/term.target"; server_off   # talk-to-genie term 페이지를 쓰던 중이면 이 페이지로 바뀐다
     export GENIE_PHONE_TARGET=$T GENIE_PHONE_READONLY=$RO
-    GENIE_SERVER=${GENIE_PAGES:-$E/phone_page.py} "$RTC" start >/dev/null || { echo "페이지 서버 시작 실패: $D/server.log"; exit 1; }
+    GENIE_SERVER=${GENIE_PAGES:-$E/phone_page.py} "$RTC" server >/dev/null || { echo "페이지 서버 시작 실패: $D/server.log"; exit 1; }
     [ $RO = 1 ] && export GENIE_PHONE_VOICE_TAP=0   # 보기 전용이면 창에 키를 보내지 않는다
     ( umask 077; : > "$LOG" ); setsid nohup "$E/phone.sh" "${OPT[@]}" >>"$LOG" 2>&1 </dev/null &
     echo $! > "$PIDF"; echo "전화 준비 중…"
@@ -35,7 +35,8 @@ case "$1" in
     "$E/phone" status; echo "터미널: tmux $T ($LABEL)"
     [ -f "$READY" ] || { echo "전화 시작 실패:"; tail -5 "$LOG"; exit 1; } ;;
   call) shift; exec python3 "$E/call.py" "$@" ;;
-  stop) phone_off; server_off; "$RTC" start; echo "전화 꺼짐. 원래 talk-to-genie 페이지로 돌아왔어요" ;;
+  off) phone_off ;;      # 전화만 끄고 서버는 건드리지 않는다. talk-to-genie stop 이 부른다
+  stop) phone_off; server_off; "$RTC" server; echo "전화 꺼짐. 원래 talk-to-genie 페이지로 돌아왔어요" ;;
   status|"")
     IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1); exit}}')
     echo "페이지: $(page_on && echo "켜짐 http://$IP:${GENIE_PORT:-8790}" || echo 꺼짐) · 전화: $(phone_running && { [ -f "$READY" ] && echo "받는 중" || echo "준비 중"; } || echo 꺼짐)"

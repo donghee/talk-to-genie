@@ -1,11 +1,11 @@
 # talk-to-genie
 
-**An experiment in using audio as the interface to [Claude Code](https://claude.com/claude-code).**
-Claude Code runs in a tmux pane on a Linux machine; you talk to it and hear its answers from somewhere else: a browser on your phone,
-an ordinary phone call, or a live voice model that talks with you while Claude works.
+**An experiment in using audio as the interface to a coding agent: [Claude Code](https://claude.com/claude-code) or [Pi](https://github.com/earendil-works/pi).**
+It runs in a tmux pane on a Linux machine; you talk to it and hear its answers from somewhere else: a browser on your phone,
+an ordinary phone call, or a live voice model that talks with you while the agent works.
 
 All of these share one base, `talk-to-genie` itself: it turns a web browser into a **speaker and microphone for Linux** over WebRTC.
-No app to install: open a page in Safari/Chrome on the same network and tap once. It works without Claude Code too, for any Linux program.
+No app to install: open a page in Safari/Chrome on the same network and tap once. It works without an agent too, for any Linux program.
 
 - Linux sees an output device **RTC-Speaker** and an input device **RTC-Mic** (PipeWire / PulseAudio virtual devices).
 - Audio sent to RTC-Speaker plays in the browser; the browser's microphone comes out of RTC-Mic.
@@ -13,13 +13,17 @@ No app to install: open a page in Safari/Chrome on the same network and tap once
 
 ## Examples
 
-Each one tries a different way of talking to Claude Code:
+Each one tries a different way of talking to the agent. `live` and `parallel-assistant` work with both; the voice input and the spoken answers of `term` and `phone` need Claude Code:
 
 - [`talk-to-genie term`](examples/term): puts the tmux terminal under the audio button, so one browser page is enough to talk to Claude Code and watch it work.
 - [`talk-to-genie phone`](examples/phone): replaces the browser's audio with an ordinary phone call through a Korean 070 number, in both directions.
-- [`talk-to-genie live`](examples/live): puts Gemini Live in front for a natural conversation you can interrupt, and hands the real work to Claude Code in tmux.
+- [`talk-to-genie live`](examples/live): puts Gemini Live in front for a natural conversation you can interrupt, and hands the real work to Claude Code or Pi in tmux.
 - [`auto-call-assistant`](examples/auto-call-assistant): phones someone for you, asks what you wanted to know, and leaves a report, the conversation as text and a recording.
-- [`parallel-assistant`](examples/parallel-assistant): hands several lookups to several Claudes at once, as background sessions you can watch in `claude agents`, and collects the answers.
+- [`parallel-assistant`](examples/parallel-assistant): hands several lookups to several workers (Pi or Claude Code) at once and collects the answers.
+
+For the agent, in Korean: [`AGENTS.md`](AGENTS.md) has the short rules, [`TOOLS.md`](TOOLS.md) says which tool to use for what, and what each example's model may use.
+`AGENTS.md` is read by Claude Code and Pi started in this repository (Claude Code reads only `CLAUDE.md` if there is one), and given to the Pi workers of `parallel-assistant`.
+For a Pi started in another folder, add it with `--append-system-prompt` or an extension of your own. `TOOLS.md` is read only when needed.
 
 ## Requirements
 
@@ -29,16 +33,17 @@ Each one tries a different way of talking to Claude Code:
 ## Usage
 
 ```bash
-./talk-to-genie start    # create RTC-Speaker / RTC-Mic and start the server (:8790 http, :8791 https)
+./talk-to-genie start    # turn on everything: the server, /term, phone and live (run it in the tmux pane of Claude Code or Pi)
+./talk-to-genie server   # audio only: create RTC-Speaker / RTC-Mic and start the server (:8790 http, :8791 https)
 ./talk-to-genie all      # make RTC-Speaker / RTC-Mic the default output / input
 ./talk-to-genie local    # switch defaults back to the original devices
 ./talk-to-genie term     # /term: the page with a tmux terminal; / stays the plain page (stop: ./talk-to-genie term stop)
 ./talk-to-genie phone    # answer a 070 number and serve /phone (stop: ./talk-to-genie phone stop)
 ./talk-to-genie phone call <number>   # call an allowed number from the 070 number
-./talk-to-genie live     # /live: talk with Gemini Live, Claude Code does the work (stop: ./talk-to-genie live stop)
+./talk-to-genie live     # /live: talk with Gemini Live, Claude Code or Pi does the work (stop: ./talk-to-genie live stop)
 ./talk-to-genie test     # play a 2 s test tone on RTC-Speaker
 ./talk-to-genie status
-./talk-to-genie stop     # stop the server and remove the virtual devices
+./talk-to-genie stop     # stop everything (live, phone, the server with /term) and remove the virtual devices
 ```
 
 Open `http://<linux-ip>:8790` in a browser and tap the circle to listen.
@@ -54,7 +59,7 @@ Open `http://<linux-ip>:8790` in a browser and tap the circle to listen.
 
 ### Virtual devices
 
-`talk-to-genie start` creates three PipeWire/PulseAudio devices with `pactl load-module`:
+`talk-to-genie server` (which `start`, `term`, `phone` and `live` use too) creates three PipeWire/PulseAudio devices with `pactl load-module`:
 
 | Name | Kind | Shown as | Role |
 |---|---|---|---|
@@ -88,7 +93,7 @@ Then on the browser's device (iPhone example):
 ## Using it from another program
 
 `server.py` can be imported: `make_app(page)` returns the aiohttp app with the audio routes, `run(app)` serves it on the http/https ports.
-`GENIE_SERVER=<file> talk-to-genie start` runs that file instead of `server.py`.
+`GENIE_SERVER=<file> talk-to-genie server` runs that file instead of `server.py`.
 
 The pages in [`examples`](#examples) are built this way.
 

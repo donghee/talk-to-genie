@@ -4,7 +4,6 @@
 # ///
 """전화를 걸지 않는 시험: kat 과 받는 사람을 흉내 내 진짜 라이브 모델과 통화하고, 녹음과 보고서를 본다.  test_auto_call.py [결과를 남길 폴더]"""
 import asyncio, base64, json, os, subprocess, sys, tempfile, time, urllib.request
-from pathlib import Path
 tmp = tempfile.TemporaryDirectory(); PORT = "18892"
 os.environ.update(GENIE_PHONE_DIR=tmp.name, GENIE_PHONE_LOCAL_TEST="1", GENIE_PHONE_MODE="bridge", GENIE_PHONE_PORT=PORT,
                   GENIE_PHONE_URL="wss://test.example/stream", GENIE_PHONE_PROXY="127.0.0.1", GENIE_PHONE_VOICE_TAP="0",

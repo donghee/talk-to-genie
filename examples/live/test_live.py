@@ -49,7 +49,6 @@ async def main(target, out):
             send.extend(pcm); start = time.monotonic(); end = start + len(pcm) / 32000; await asyncio.sleep(len(pcm) / 32000 + wait)
             after = [t for t in loud if t > end]
             if name == "끼어들기":
-                stop = next((b for a, b in zip([start, *[t for t in loud if t > start]], [*[t for t in loud if t > start], 1e12]) if b - a > .5), None)
                 i = [t for t in loud if t > start]; gap = next((a for a, b in zip(i, i[1:]) if b - a > .5), i[-1] if i else start)
                 res.append((name + ": 말을 멈춘다", gap - start < len(pcm) / 32000 + 1, f"{gap - start:.1f}초 뒤"))
             res.append((name + ": 답한다", bool(after), f"{after[0] - end:.1f}초" if after else ""))
