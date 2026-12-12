@@ -178,7 +178,7 @@ when it comes back.
 Converted PDFs stay in `~/.cache/talk-to-genie` (readable only by you) for 30 days, named by the content of the file: the next page opens
 at once, and a changed file is converted again. LibreOffice does office files, `rhwp` does HWP/HWPX.
 
-vidcat: one ffmpeg plays the sound on this machine (RTC-Speaker after `talk-to-genie all`; it does not travel over ssh) and makes the pictures.
+vidcat: mpv plays the sound on this machine (RTC-Speaker after `talk-to-genie all`; it does not travel over ssh) and is the clock; ffmpeg makes the pictures, and each is sent when mpv reaches it.
 Browsers get 12 JPEG frames a second (0.2-0.45 MB/s each), kitty and ghostty 8 PNG frames (about 1-3 MB/s each); a slow terminal
 skips frames. On a slow ssh link this also slows down typing: leave that terminal out or lower `--fps`.
 
