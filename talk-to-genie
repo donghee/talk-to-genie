@@ -14,8 +14,8 @@
 #   talk-to-genie cert      https(마이크)용 인증서를 만든다: 이 컴퓨터 이름·IP 로만 쓸 수 있게 제한한 CA + 서버 인증서.
 #                       CA 키는 만든 직후 지운다. certs/ca.crt 를 휴대폰에 설치하고 신뢰로 켠다
 D=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-PORT=${RTC_AUDIO_PORT:-8790}
-SERVER=${RTC_AUDIO_SERVER:-$D/server.py}   # 다른 서버 파일(예: examples/)로 바꿔 띄울 수 있다
+PORT=${GENIE_PORT:-8790}
+SERVER=${GENIE_SERVER:-$D/server.py}   # 다른 서버 파일(예: examples/)로 바꿔 띄울 수 있다
 PIDF=$D/server.pid; LOG=$D/server.log; PREV=$D/prev-default-sink; PREVSRC=$D/prev-default-source
 ip_addr(){ ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1); exit}}'; }
 sink_id(){ pactl list sinks short | awk '$2=="rtc_speaker"{print $1}'; }
@@ -27,7 +27,7 @@ mic_up(){ pactl list sinks short | awk '{print $2}' | grep -qx rtc_mic_sink || p
   pactl list sources short | awk '{print $2}' | grep -qx rtc_mic || pactl load-module module-remap-source \
     source_name=rtc_mic master=rtc_mic_sink.monitor source_properties=device.description=RTC-Mic >/dev/null; }
 addresses(){   # 접속할 주소. 한 줄에 "경로 이름"
-  local p name H; H=$(python3 "$D/examples/rtc-audio-phone/auth.py" show-url 2>/dev/null | sed -nE 's#^wss://([^/]+)/.*#\1#p'); echo "${2:-접속 주소}:"
+  local p name H; H=$(python3 "$D/examples/phone/auth.py" show-url 2>/dev/null | sed -nE 's#^wss://([^/]+)/.*#\1#p'); echo "${2:-접속 주소}:"
   while read -r p name; do echo "  $name  ${H:+https://$H$p  }http://$(ip_addr):$PORT$p"; done <<< "$1"; }
 phone_number(){ local n; n=$(curl -fs -m 3 "http://127.0.0.1:$PORT/phone/status" | sed -nE 's/.*"display": "([^"]+)", "ready": true.*/\1/p'); [ -n "$n" ] && echo "  ${1:-전화번호}  $n"; return 0; }
 running(){ [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
@@ -78,22 +78,22 @@ case "$1" in
     echo "기본 출력: $(pactl get-default-sink) · 기본 입력: $(pactl get-default-source)" ;;
   term|phone)   # 뒤에 stop·status·setup·call(phone 만) 이나 start 옵션을 붙일 수 있다. 없으면 start
     M=$1; shift; case "$1" in start|stop|status|setup|call) ;; *) set -- start "$@" ;; esac
-    X=$D/examples/rtc-audio-phone; export RTC_AUDIO_PAGES=$D/examples/rtc_audio_pages.py   # /, /term, /phone 을 한 서버에서
-    [ "$1" = stop ] && exec "$X/rtc-audio-phone" stop          # 전화도 끄고 원래 페이지(/)만 남긴다
+    X=$D/examples/phone; export GENIE_PAGES=$D/examples/pages.py   # /, /term, /phone 을 한 서버에서
+    [ "$1" = stop ] && exec "$X/phone" stop          # 전화도 끄고 원래 페이지(/)만 남긴다
     [ "$1" = status ] && M=phone
-    "$D/examples/rtc-audio-$M/rtc-audio-$M" "$@" || exit 1
+    "$D/examples/$M/$M" "$@" || exit 1
     case "$1" in start|status) ;; *) exit 0 ;; esac
     curl -fs -m 3 -o /dev/null "http://127.0.0.1:$PORT/term" || exit 0   # 화면이 꺼져 있으면 주소를 알리지 않는다
     addresses $'/term 터미널\n/phone 전화  \n/live 라이브\n/ 기본  '
     phone_number ;;
   live)   # 뒤에 stop·status·log 나 start [tmux 대상]. 없으면 start
     shift; [ $# = 0 ] && set -- start
-    X=$D/examples/rtc-audio-phone
+    X=$D/examples/phone
     if [ "$1" = start ]; then      # 전화도 함께 켠다. 이미 켜져 있으면 그대로 두고(통화가 끊기지 않게), 전화 설정을 안 했으면 화면만 켠다
-      if python3 "$X/auth.py" ready 2>/dev/null; then "$X/rtc-audio-phone" status | grep -q '전화: 받는 중' || "$0" phone start ${2:+"$2"} >/dev/null || echo "Could not turn on the phone: $X/phone.log"; fi
+      if python3 "$X/auth.py" ready 2>/dev/null; then "$X/phone" status | grep -q '전화: 받는 중' || "$0" phone start ${2:+"$2"} >/dev/null || echo "Could not turn on the phone: $X/phone.log"; fi
       curl -fs -m 3 -o /dev/null "http://127.0.0.1:$PORT/live/status" || "$0" term start ${2:+"$2"} >/dev/null || exit 1
     fi
-    "$D/examples/rtc-audio-live/rtc-audio-live" "$@" || exit 1
+    "$D/examples/live/live" "$@" || exit 1
     case "$1" in start|status) addresses '/live Live' Addresses; phone_number Phone ;; esac ;;
   test)
     ffmpeg -loglevel error -f lavfi -i "sine=frequency=660:duration=2" -ac 2 -ar 48000 -f wav - | paplay -d rtc_speaker ;;

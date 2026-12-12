@@ -1,5 +1,5 @@
 """parallel-assistant: 찾아보고 답하면 되는 일 여러 개를, 일마다 새 Claude(가벼우면 Haiku, 어려우면 Opus)를 Claude Code 의 백그라운드 작업으로 띄워 한꺼번에 한다.
-진행은 `claude agents` 에서 본다. 사용법은 README.md. rtc-audio-live 의 ask_quick 도 이것을 쓴다. 표준 라이브러리만 쓴다."""
+진행은 `claude agents` 에서 본다. 사용법은 README.md. talk-to-genie live 의 ask_quick 도 이것을 쓴다. 표준 라이브러리만 쓴다."""
 import argparse, asyncio, json, logging, os, re, sys, time
 from dataclasses import dataclass
 from datetime import datetime

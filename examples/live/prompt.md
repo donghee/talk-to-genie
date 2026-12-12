@@ -76,7 +76,7 @@ talk-to-genie 를 켜면 기본으로 불러오는 스킬이다.
 
 비슷하게 들리면 이것으로 알아듣고 이대로 적는다. 괄호는 잘못 들리기 쉬운 말이다.
 
-- 지니 (진이), 지니 서버, talk-to-genie (토크 투 지니). 예전 이름은 RTC 오디오 (알트씨 오디오, LTC 오디오), RTC 오디오 라이브, prompt.md
+- 지니 (진이), 지니 서버, talk-to-genie (토크 투 지니, 또또지니), README (리드미, 리듬감), prompt.md
 - Claude Code, 클로드 코드 (클라우드 코드), CLAUDE.md (클라우드 엠디), Claude 의 모델 하이쿠와 오푸스
 - Qwen, 큐웬 (퀀텀, 콴, 퀜), Qwen-Audio 3.1 Live, Qwen-Audio 3.1 Realtime Plus, Gemini 4 Live
 - 병렬 어시스턴트 parallel-assistant, 오토콜 어시스턴트 auto-call-assistant

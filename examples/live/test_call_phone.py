@@ -4,7 +4,7 @@
 # ///
 """전화 걸기 도구 시험. 실제로 걸지 않는다 (dial 을 가짜로 바꾼다).  test_call_phone.py [model]: 진짜 라이브 모델이 먼저 묻는지도 본다"""
 import asyncio, os, sys, time
-os.environ.setdefault("RTC_AUDIO_LIVE_TARGET", "x"); sys.dont_write_bytecode = True
+os.environ.setdefault("GENIE_LIVE_TARGET", "x"); sys.dont_write_bytecode = True
 import live
 from google.genai import types
 dialed = []

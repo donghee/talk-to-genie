@@ -40,7 +40,7 @@ def cell(tty):
 
 
 def targets(o):
-    """보낼 터미널 [(tty, "jpg"|"png")], 최근에 쓴 순서. rtc-audio-term 서버 아래에서 도는 tmux 는 브라우저다. 나머지는 tmux 가 터미널에 물어서 안다."""
+    """보낼 터미널 [(tty, "jpg"|"png")], 최근에 쓴 순서. talk-to-genie term 서버 아래에서 도는 tmux 는 브라우저다. 나머지는 tmux 가 터미널에 물어서 안다."""
     try: server = open(os.path.join(HERE, "..", "..", "server.pid")).read().strip()
     except OSError: server = None
     def browser(pid):
@@ -65,7 +65,7 @@ def cli(rows, *mine):
     for name, more in mine: a.add_argument(name, **more)
     g = a.add_argument_group("where and how (the same for imgcat, vidcat, pdfcat and webcat)")
     g.add_argument("--rows", type=int, metavar="N", default=rows, help="height in lines (default: %s)" % (rows or "fits what is shown"))
-    for name, what in (("left", "top left instead of top right"), ("split", "a pane across the top instead of a floating one"), ("browser", "only on rtc-audio-term browsers"),
+    for name, what in (("left", "top left instead of top right"), ("split", "a pane across the top instead of a floating one"), ("browser", "only on talk-to-genie term browsers"),
                        ("all", "also on terminals without a key press for an hour"), ("wait", "stay until it is closed instead of returning at once"), ("close", "the same as: %s close" % NAME)):
         g.add_argument("--" + name, action="store_true", help=what)
     g.add_argument("--to", action="append", default=[], metavar="TTY", help="only on this terminal, like /dev/pts/3 (repeatable)")
@@ -114,7 +114,7 @@ class Show:
     """칸 하나와 그것을 볼 터미널들. put 으로 그림을 주고 tick 을 되풀이해 부른다. 칸이 닫히면 tick 이 False."""
     def __init__(self, o, aspect, rows=None):
         to = targets(o)
-        if not to: die("no attached terminal can show pictures (kitty, ghostty or an rtc-audio-term browser)", 3)
+        if not to: die("no attached terminal can show pictures (kitty, ghostty or a talk-to-genie term browser)", 3)
         self.pane = Pane(o.rows or rows, to[0][0], aspect, o.split, o.left); self.screens = [Screen(t, k, aspect, self.pane) for t, k in to]
         self.png, self.fits, self.seen = b"", {}, {}
         for s in self.screens: s.start()

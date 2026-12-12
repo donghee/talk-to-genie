@@ -7,7 +7,7 @@ req = urllib.request.Request(
     f"https://api.koreaaitel.com/v1/accounts/{c['account']}/numbers/{c['number']}", method="PUT",
     data=json.dumps({"routingType": "stream", "streamUrl": sys.argv[1], "streamAuthToken": auth.token()}).encode(),
     headers={"Authorization": "Bearer " + c["key"], "Content-Type": "application/json",
-             "User-Agent": "rtc-audio-phone"})
+             "User-Agent": "talk-to-genie"})
 try:
     with urllib.request.urlopen(req, timeout=20) as r: d = json.load(r)
 except urllib.error.HTTPError as e:

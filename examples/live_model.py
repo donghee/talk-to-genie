@@ -1,4 +1,4 @@
-"""앞에서 대화할 Live 모델에 접속할 준비를 한다. rtc-audio-live 와 auto-call-assistant 가 같이 쓴다.
+"""앞에서 대화할 Live 모델에 접속할 준비를 한다. talk-to-genie live 와 auto-call-assistant 가 같이 쓴다.
 모델 이름은 API 의 전체 이름 그대로다: gemini-4-live, qwen-audio-3.1-live, qwen-audio-3.1-realtime-plus (Qwen 은 qwen_live.py)."""
 import os, re, sys
 from pathlib import Path

@@ -1,7 +1,7 @@
 # parallel-assistant
 
 An experiment: hand over **several lookups at once**. Each one gets its own new Claude Code (Haiku or Opus) as a Claude Code background session, up to five at a
-time, and the answers come back as one report. [`rtc-audio-live`](../rtc-audio-live) uses the same code for `ask_quick`, so light questions on a call
+time, and the answers come back as one report. [`talk-to-genie live`](../live) uses the same code for `ask_quick`, so light questions on a call
 don't wait for a long job.
 
 ```bash

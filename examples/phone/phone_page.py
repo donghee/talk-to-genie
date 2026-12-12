@@ -2,20 +2,20 @@
 # requires-python = ">=3.12,<3.14"
 # dependencies = ["aiortc>=1.17", "aiohttp>=3.9", "fonttools>=4.40", "brotli"]
 # ///
-"""rtc-audio-phone: WebRTC 마이크·스피커 버튼 대신 070 전화 링크를 두고, 아래에 tmux 터미널을 붙인 페이지.
+"""talk-to-genie phone: WebRTC 마이크·스피커 버튼 대신 070 전화 링크를 두고, 아래에 tmux 터미널을 붙인 페이지.
 
-터미널(/tty/)은 rtc-audio-term 의 코드를 그대로 import 해서 쓴다. 전화를 받는 쪽은 phone.sh / phone_server.py 다.
+터미널(/tty/)은 talk-to-genie term 의 코드를 그대로 import 해서 쓴다. 전화를 받는 쪽은 phone.sh / phone_server.py 다.
 이 페이지는 같은 네트워크에만 열고 바깥으로 내보내지 않는다(nginx 는 phone_server.py 의 /stream 만 잇는다).
-실행은 같은 폴더의 rtc-audio-phone start 로 한다.
+실행은 같은 폴더의 talk-to-genie phone start 로 한다.
 """
 import os, sys
 from urllib.parse import urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TARGET, READONLY = os.environ.get("RTC_AUDIO_PHONE_TARGET", ""), os.environ.get("RTC_AUDIO_PHONE_READONLY", "0")
-os.environ.update(RTC_AUDIO_TERM_TARGET=TARGET, RTC_AUDIO_TERM_READONLY=READONLY)
-sys.path.insert(0, os.path.join(HERE, "..", "rtc-audio-term"))
-import rtc_audio_term as term   # 터미널 페이지·웹소켓, rtc-audio 본체(term.rtc)
+TARGET, READONLY = os.environ.get("GENIE_PHONE_TARGET", ""), os.environ.get("GENIE_PHONE_READONLY", "0")
+os.environ.update(GENIE_TERM_TARGET=TARGET, GENIE_TERM_READONLY=READONLY)
+sys.path.insert(0, os.path.join(HERE, "..", "term"))
+import term_page as term   # 터미널 페이지·웹소켓, talk-to-genie 본체(term.rtc)
 sys.path.append(HERE)
 import auth
 from aiohttp import web
@@ -24,7 +24,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#111">
 <meta name="format-detection" content="telephone=no">
-<title>RTC Audio Phone</title>
+<title>talk-to-genie phone</title>
 <style>
 html,body{margin:0;height:100%;background:#111;color:#eee;font-family:-apple-system,sans-serif}
 body{display:flex;flex-direction:column}
@@ -52,7 +52,7 @@ function show(on,text,number,busy){t.className=on?'on':busy?'busy':'';s.textCont
   if(on)t.href='tel:'+number;else t.removeAttribute('href');}
 async function check(){
   try{const r=await fetch('/phone',{cache:'no-store'});if(!r.ok)throw 0;const p=await r.json();
-    if(!p.number)show(false,'No phone number yet · run rtc-audio-phone setup');
+    if(!p.number)show(false,'No phone number yet · run talk-to-genie phone setup');
     else if(!p.ready)show(false,p.display+' · not answering');
     else if(p.busy)show(false,'On a call · '+p.display,null,true);   // 한 번에 한 통화만 받는다
     else show(true,'Call '+p.display,p.number);
@@ -75,7 +75,7 @@ def ready():
 
 def busy():
     """지금 통화 중인가: 중계 서버(phone_server.py)의 포트에 이어진 연결이 있는지 본다."""
-    port = ":%04X" % int(os.environ.get("RTC_AUDIO_PHONE_PORT") or 8792)
+    port = ":%04X" % int(os.environ.get("GENIE_PHONE_PORT") or 8792)
     try:
         with open("/proc/net/tcp") as f:
             return any(x[1].endswith(port) and x[3] == "01" for x in map(str.split, f))      # 01: ESTABLISHED

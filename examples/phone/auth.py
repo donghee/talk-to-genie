@@ -1,8 +1,8 @@
-"""본인 확인(발신 번호)과 설정. 비밀 값은 ~/.config/rtc-audio-phone (0600)."""
+"""본인 확인(발신 번호)과 설정. 비밀 값은 ~/.config/talk-to-genie (0600)."""
 import getpass, hmac, json, os, re, secrets, sys, time
 from pathlib import Path
 
-DIR = Path(os.environ.get("RTC_AUDIO_PHONE_DIR", Path.home() / ".config/rtc-audio-phone"))
+DIR = Path(os.environ.get("GENIE_PHONE_DIR", Path.home() / ".config/talk-to-genie"))
 
 def write(path, text):
     DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -33,7 +33,7 @@ def is_owner(n):
     n = norm(n)
     return any([hmac.compare_digest(n, o) for o in owners()])
 
-def port(): return int(os.environ.get("RTC_AUDIO_PHONE_PORT") or 8792)
+def port(): return int(os.environ.get("GENIE_PHONE_PORT") or 8792)
 
 def new_outgoing(sec, relay="", to=""):
     """거는 전화(call.py) 하나에만 쓰는 값. 서버는 이 값을 아는 연결만 우리가 건 전화로 본다.
@@ -123,7 +123,7 @@ def ask_kat():
 def url():
     """kat 이 접속할 바깥 주소(nginx). 환경 변수가 저장된 값보다 먼저다."""
     f = DIR / "url"
-    return os.environ.get("RTC_AUDIO_PHONE_URL") or (f.read_text().strip() if f.exists() else "")
+    return os.environ.get("GENIE_PHONE_URL") or (f.read_text().strip() if f.exists() else "")
 
 def ask_url():
     u = input("nginx 바깥 주소 (예: wss://phone.example.com/stream): ").strip()

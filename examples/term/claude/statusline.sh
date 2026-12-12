@@ -1,7 +1,7 @@
 #!/bin/bash
 # Claude Code status line (simple): the auto-send countdown of claude-voice-tap, then the model name.
 # While recording in this pane, a circle fills as the dictated text stays unchanged; full = sent.
-# The circles are Nerd Font icons (the rtc-audio-term page embeds them, so they show on any device).
+# The circles are Nerd Font icons (the talk-to-genie term page embeds them, so they show on any device).
 IN=$(cat)
 MODEL=$(jq -r '.model.display_name // "Claude"' <<<"$IN")
 REC=""

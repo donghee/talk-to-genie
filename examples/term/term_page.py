@@ -2,26 +2,26 @@
 # requires-python = ">=3.12,<3.14"
 # dependencies = ["aiortc>=1.17", "aiohttp>=3.9", "fonttools>=4.40", "brotli"]
 # ///
-"""rtc-audio-term: rtc-audio 페이지 아래에 tmux 터미널 화면을 붙인 예제 (기본: 입력 가능, --read-only 로 보기 전용).
+"""talk-to-genie term: talk-to-genie 페이지 아래에 tmux 터미널 화면을 붙인 예제 (기본: 입력 가능, --read-only 로 보기 전용).
 
-rtc-audio 의 server.py 를 import 해서 오디오는 그대로 쓰고, 페이지에 터미널 칸(/tty/)을 넣는다.
+talk-to-genie 의 server.py 를 import 해서 오디오는 그대로 쓰고, 페이지에 터미널 칸(/tty/)을 넣는다.
 터미널은 xterm.js(베타: Kitty 그래픽·Sixel·iTerm 이미지)로 그리고, /tty/ws 웹소켓에서 pty 로
-`tmux attach -t <대상>` 을 띄워 잇는다. 대상: RTC_AUDIO_TERM_TARGET, 보기 전용: RTC_AUDIO_TERM_READONLY=1.
-실행은 같은 폴더의 rtc-audio-term start 로 한다.
+`tmux attach -t <대상>` 을 띄워 잇는다. 대상: GENIE_TERM_TARGET, 보기 전용: GENIE_TERM_READONLY=1.
+실행은 같은 폴더의 talk-to-genie term start 로 한다.
 """
 import asyncio, base64, fcntl, io, json, os, pty, signal, struct, subprocess, sys, tarfile, termios, urllib.request
 from aiohttp import web, WSMsgType
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
-import server as rtc  # rtc-audio 본체
+import server as rtc  # talk-to-genie 본체
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TARGET = os.environ.get("RTC_AUDIO_TERM_TARGET", "")
-READONLY = os.environ.get("RTC_AUDIO_TERM_READONLY") == "1"
+TARGET = os.environ.get("GENIE_TERM_TARGET", "")
+READONLY = os.environ.get("GENIE_TERM_READONLY") == "1"
 # 페이지에서 원을 눌러 마이크까지 연결되면 대상 창에서 claude-voice-tap 을 실행해 Claude 음성 입력(녹음)을 바로 켠다.
-# 끄기: RTC_AUDIO_TERM_VOICE_TAP=0. 다른 실행 파일: RTC_AUDIO_TERM_VOICE_TAP=<경로>
+# 끄기: GENIE_TERM_VOICE_TAP=0. 다른 실행 파일: GENIE_TERM_VOICE_TAP=<경로>
 import voice_tap  # 전화와 기본 페이지도 같이 쓰는 파일
-VOICE_TAP = voice_tap.find("RTC_AUDIO_TERM_VOICE_TAP")
+VOICE_TAP = voice_tap.find("GENIE_TERM_VOICE_TAP")
 
 # xterm.js 와 애드온: 버전을 고정해 npm 저장소에서 처음 한 번 받아 vendor/ 에 둔다(폰은 인터넷 없이도 연다).
 # 이미지 애드온의 Kitty 그래픽 지원은 아직 베타판에만 있다.
@@ -50,9 +50,9 @@ def vendor():
 
 def icon_font():
     """Nerd Font 의 아이콘 영역(PUA)만 잘라 woff2 로. 처음 한 번 만들고 nf-icons.woff2 로 저장해 다시 쓴다.
-    글꼴: RTC_AUDIO_TERM_FONT, 없으면 아이콘(U+F0AA5)을 가진 글꼴을 fc-match 로 찾는다. 못 찾으면 None."""
+    글꼴: GENIE_TERM_FONT, 없으면 아이콘(U+F0AA5)을 가진 글꼴을 fc-match 로 찾는다. 못 찾으면 None."""
     cache = os.path.join(HERE, "nf-icons.woff2")
-    src = os.environ.get("RTC_AUDIO_TERM_FONT") or subprocess.run(
+    src = os.environ.get("GENIE_TERM_FONT") or subprocess.run(
         ["fc-match", "-f", "%{file}", ":charset=f0aa5"], capture_output=True, text=True).stdout.strip()
     if not src or not os.path.exists(src):
         return None
@@ -147,7 +147,7 @@ body{display:flex;flex-direction:column}#t{height:auto;padding:1rem 0 .6rem}
 #n{grid-column:2;grid-row:1/3;align-self:center;margin:0;max-width:21rem;font-size:.95rem;line-height:1.5;color:#bbb;text-align:left}#n b{color:#fff}
 """
 PAGE = (rtc.PAGE
-        .replace("<title>RTC Audio</title>", "<title>RTC Audio Term</title>", 1)
+        .replace("<title>talk-to-genie</title>", "<title>talk-to-genie term</title>", 1)
         .replace("</style>", CSS + "</style>", 1)
         .replace('<div id="s">Tap to connect</div>', '<div id="s">Tap to connect</div><p id="n"><b>Speak after the rising chime.</b> It is not always listening.</p>', 1)
         .replace('<audio id="a"', '<iframe id="f" title="terminal" src="/tty/"></iframe>\n<audio id="a"', 1))
@@ -169,7 +169,7 @@ async def term_ws(request):
     ws = web.WebSocketResponse(max_msg_size=0)
     await ws.prepare(request)
     if not TARGET:
-        await ws.send_bytes(b"rtc-audio-term: no tmux target (RTC_AUDIO_TERM_TARGET)\r\n"); await ws.close(); return ws
+        await ws.send_bytes(b"talk-to-genie term: no tmux target (GENIE_TERM_TARGET)\r\n"); await ws.close(); return ws
     peer, keys = request.remote, 0
     rtc.log.info("tty %s: open (%s)", peer, request.headers.get("User-Agent", "")[:60])
     pid, fd = pty.fork()

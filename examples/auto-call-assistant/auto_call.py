@@ -16,7 +16,7 @@ from google.genai import types
 from websockets.asyncio.server import serve
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "rtc-audio-phone")); sys.dont_write_bytecode = True
+sys.path.insert(0, str(HERE.parent / "phone")); sys.dont_write_bytecode = True
 import auth, call as phone
 sys.path.insert(0, str(HERE.parent))
 import live_model
@@ -160,7 +160,7 @@ async def main():
     hit = [o for o in auth.owners() if o == n or (len(n) == 4 and o.endswith(n))]
     if len(hit) != 1: sys.exit("등록된 번호가 아니에요" if not hit else "끝자리가 같은 번호가 여럿이에요. 전체 번호로 해 주세요")
     if no := live_model.missing(HERE, MODEL): sys.exit(" ".join(no) + " 가 없어요")
-    if not (HERE.parent / "rtc-audio-phone/phone.ready").exists(): sys.exit("전화 서비스가 꺼져 있어요. 먼저 rtc-audio phone")
+    if not (HERE.parent / "phone/phone.ready").exists(): sys.exit("전화 서비스가 꺼져 있어요. 먼저 talk-to-genie phone")
     if auth.outgoing(): sys.exit("다른 전화를 걸고 있어요")
     talk, came, ended = Talk(a.name, a.task, a.sender), asyncio.Event(), asyncio.Event()
     talk.client = live_model.client(HERE, MODEL)

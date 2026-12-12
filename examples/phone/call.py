@@ -14,7 +14,7 @@ def api(method, path, body=None):
     c = auth.kat()
     req = urllib.request.Request(f"https://api.koreaaitel.com/v1/accounts/{c['account']}/calls{path}", method=method,
         data=json.dumps(body).encode() if body else None,
-        headers={"Authorization": "Bearer " + c["key"], "Content-Type": "application/json", "User-Agent": "rtc-audio-phone"})
+        headers={"Authorization": "Bearer " + c["key"], "Content-Type": "application/json", "User-Agent": "talk-to-genie"})
     with urllib.request.urlopen(req, timeout=20) as r: d = json.load(r)
     return d.get("data", d)
 
@@ -26,7 +26,7 @@ def on_call():
 def main(to):
     to = auth.norm(to)
     if not auth.is_owner(to): sys.exit("허용한 번호로만 걸 수 있어요. 더하려면: python3 auth.py owner-add 번호 (그 번호로 걸려 오는 전화도 받게 돼요)")
-    if not (Path(__file__).parent / "phone.ready").exists(): sys.exit("전화 서비스가 꺼져 있어요. 먼저 rtc-audio phone")
+    if not (Path(__file__).parent / "phone.ready").exists(): sys.exit("전화 서비스가 꺼져 있어요. 먼저 talk-to-genie phone")
     if on_call(): sys.exit("이미 통화 중이에요")
     if auth.outgoing(): sys.exit("방금 건 전화가 아직 울리고 있어요")
     once = auth.new_outgoing(RING + 30, to=to)
@@ -49,5 +49,5 @@ def main(to):
     auth.end_outgoing(); sys.exit(f"결과를 확인하지 못했어요 (마지막 상태: {status or '모름'})")
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2: sys.exit("사용법: rtc-audio-phone call 전화번호")
+    if len(sys.argv) != 2: sys.exit("사용법: talk-to-genie phone call 전화번호")
     main(sys.argv[1])

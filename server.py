@@ -14,10 +14,10 @@ from aiortc import RTCPeerConnection, RTCSessionDescription, RTCConfiguration, M
 from aiortc.contrib.media import MediaRelay
 import av
 
-PORT = int(os.environ.get("RTC_AUDIO_PORT", "8790"))
-SOURCE = os.environ.get("RTC_AUDIO_SOURCE", "rtc_speaker.monitor")
-HTTPS_PORT = int(os.environ.get("RTC_AUDIO_HTTPS_PORT", "8791"))
-MIC_SINK = os.environ.get("RTC_AUDIO_MIC_SINK", "rtc_mic_sink")     # 브라우저 마이크 소리를 여기에 재생 → "RTC-Mic" 입력으로 보인다
+PORT = int(os.environ.get("GENIE_PORT", "8790"))
+SOURCE = os.environ.get("GENIE_SOURCE", "rtc_speaker.monitor")
+HTTPS_PORT = int(os.environ.get("GENIE_HTTPS_PORT", "8791"))
+MIC_SINK = os.environ.get("GENIE_MIC_SINK", "rtc_mic_sink")     # 브라우저 마이크 소리를 여기에 재생 → "RTC-Mic" 입력으로 보인다
 CERTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "certs")
 RATE, CH, SAMPLES = 48000, 2, 960            # 20ms 씩
 BYTES = SAMPLES * CH * 2
@@ -83,7 +83,7 @@ pcs = set()
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#111">
-<title>RTC Audio</title>
+<title>talk-to-genie</title>
 <style>
 html,body{margin:0;height:100%;background:#111;color:#eee;font-family:-apple-system,sans-serif;-webkit-user-select:none;user-select:none}
 #t{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -256,6 +256,6 @@ def run(app):
 
 if __name__ == "__main__":
     import voice_tap
-    app = make_app()    # talk-to-genie start 를 실행한 tmux 창이 Claude 창이면, 마이크가 연결될 때 녹음을 켠다 (끄기: RTC_AUDIO_VOICE_TAP=0)
-    app.middlewares.append(voice_tap.on_webrtc(voice_tap.find("RTC_AUDIO_VOICE_TAP"), os.environ.get("TMUX_PANE", ""), log, pcs))
+    app = make_app()    # talk-to-genie start 를 실행한 tmux 창이 Claude 창이면, 마이크가 연결될 때 녹음을 켠다 (끄기: GENIE_VOICE_TAP=0)
+    app.middlewares.append(voice_tap.on_webrtc(voice_tap.find("GENIE_VOICE_TAP"), os.environ.get("TMUX_PANE", ""), log, pcs))
     run(app)

@@ -9,8 +9,8 @@ from pathlib import Path
 
 SPK, MIC = "rtc_phone_test_spk", "rtc_phone_test_mic"
 tmp = tempfile.TemporaryDirectory()
-os.environ.update(RTC_AUDIO_PHONE_DIR=tmp.name, RTC_AUDIO_PHONE_LOCAL_TEST="1", RTC_AUDIO_PHONE_MODE="bridge", RTC_AUDIO_PHONE_PORT="18792", RTC_AUDIO_PHONE_RECORD=tmp.name + "/rec",
-                  RTC_AUDIO_PHONE_BRIDGE_SOURCE=SPK + ".monitor", RTC_AUDIO_PHONE_BRIDGE_SINK=MIC)
+os.environ.update(GENIE_PHONE_DIR=tmp.name, GENIE_PHONE_LOCAL_TEST="1", GENIE_PHONE_MODE="bridge", GENIE_PHONE_PORT="18792", GENIE_PHONE_RECORD=tmp.name + "/rec",
+                  GENIE_PHONE_BRIDGE_SOURCE=SPK + ".monitor", GENIE_PHONE_BRIDGE_SINK=MIC)
 HERE = Path(__file__).parent
 OWNER = "01000000000"
 

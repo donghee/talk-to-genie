@@ -1,7 +1,7 @@
-# rtc-audio-term
+# talk-to-genie term
 
 Talk to Claude Code from a browser (for example a phone) as if in a conversation.
-The rtc-audio page plays Linux sound and sends the browser's microphone to Linux; this example adds a
+The talk-to-genie page plays Linux sound and sends the browser's microphone to Linux; this example adds a
 **tmux terminal** (the Claude Code pane) under the button, so you can hear, speak and watch in one page.
 
 ```
@@ -11,7 +11,7 @@ phone / browser  ──mic──▶  RTC-Mic      ──▶  Claude Code voice (
                                                  └─▶ then starts recording again (loop)
 ```
 
-It imports rtc-audio's `server.py` (`make_app`, `run`, `PAGE`), adds a terminal panel to the page,
+It imports talk-to-genie's `server.py` (`make_app`, `run`, `PAGE`), adds a terminal panel to the page,
 and serves its own terminal at `/tty/`: [xterm.js](https://github.com/xtermjs/xterm.js) in the page, and a
 WebSocket (`/tty/ws`) that runs `tmux attach -t <target>` in a pty for each browser.
 
@@ -19,7 +19,7 @@ WebSocket (`/tty/ws`) that runs `tmux attach -t <target>` in a pty for each brow
 
 - Linux with PipeWire/PulseAudio, `tmux`, `uv`, `jq`, `mpv`
 - Internet once: the first start downloads pinned xterm.js files from the npm registry into `vendor/`
-- rtc-audio itself (`rtc-audio` on PATH)
+- talk-to-genie itself (`talk-to-genie` on PATH)
 - Claude Code, run **inside tmux**
 - A Nerd Font on the Linux machine (for the status line icons, see below)
 
@@ -39,19 +39,19 @@ The voice loop uses the small scripts in [`claude/`](claude/):
 Browsers allow the microphone only on https.
 
 ```bash
-rtc-audio cert
+talk-to-genie cert
 ```
 
 On the phone, open `http://<ip>:8790/ca.crt`, install the profile and trust it
 (iOS: Settings → General → VPN & Device Management, then General → About → Certificate Trust Settings).
-Then use `https://<ip>:8791`. If the IP changes, run `rtc-audio cert -f` and install the new CA again.
+Then use `https://<ip>:8791`. If the IP changes, run `talk-to-genie cert -f` and install the new CA again.
 
 ### 2. Start the page with the terminal
 
 Run this **in the tmux pane you want to see** (usually the Claude Code pane):
 
 ```bash
-./rtc-audio-term start
+./term start
 ```
 
 Open `https://<ip>:8791` on the phone and tap the circle once.
@@ -59,27 +59,27 @@ Open `https://<ip>:8791` on the phone and tap the circle once.
 ### 3. Route Linux sound and mic through the browser
 
 ```bash
-rtc-audio all     # default output → RTC-Speaker, default input → RTC-Mic
-rtc-audio local   # undo
+talk-to-genie all     # default output → RTC-Speaker, default input → RTC-Mic
+talk-to-genie local   # undo
 ```
 
 Claude Code's voice input records from the default input, and the TTS player (`mpv`) plays to the default output.
-If `mpv` still plays elsewhere, see "Things that go wrong" in rtc-audio's `SKILL.md`.
+If `mpv` still plays elsewhere, see "Things that go wrong" in talk-to-genie's `SKILL.md`.
 
 ### 4. Claude Code settings (`~/.claude/settings.json`)
 
-Replace `/path/to/rtc-audio` with where you cloned this repository.
+Replace `/path/to/talk-to-genie` with where you cloned this repository.
 
 ```json
 {
   "voice": { "enabled": true, "mode": "tap" },
-  "statusLine": { "type": "command", "command": "/path/to/rtc-audio/examples/rtc-audio-term/claude/statusline.sh", "refreshInterval": 1 },
+  "statusLine": { "type": "command", "command": "/path/to/talk-to-genie/examples/term/claude/statusline.sh", "refreshInterval": 1 },
   "hooks": {
     "Stop": [
-      { "hooks": [ { "type": "command", "command": "/path/to/rtc-audio/examples/rtc-audio-term/claude/tts-on-stop.sh" } ] }
+      { "hooks": [ { "type": "command", "command": "/path/to/talk-to-genie/examples/term/claude/tts-on-stop.sh" } ] }
     ],
     "UserPromptSubmit": [
-      { "hooks": [ { "type": "command", "command": "/path/to/rtc-audio/examples/rtc-audio-term/claude/claude-voice-tap done" } ] }
+      { "hooks": [ { "type": "command", "command": "/path/to/talk-to-genie/examples/term/claude/claude-voice-tap done" } ] }
     ]
   }
 }
@@ -125,25 +125,25 @@ claude/claude-voice-tap done     # stop the auto-send watcher
 - If Claude Code's screen changes, fix the `UI_` patterns at the top of the script.
 - It only ever sends Space, so use it with an empty input box (text you typed yourself is not sent by it).
 
-## rtc-audio-term commands
+## talk-to-genie term commands
 
 ```bash
-./rtc-audio-term start                # attach the pane you run it in ($TMUX_PANE); the browser can type
-./rtc-audio-term start 3              # attach tmux target 3 instead (session, window or pane)
-./rtc-audio-term start --read-only    # view only
-./rtc-audio-term status
-./rtc-audio-term stop                 # back to the plain rtc-audio server (no terminal)
+./term start                # attach the pane you run it in ($TMUX_PANE); the browser can type
+./term start 3              # attach tmux target 3 instead (session, window or pane)
+./term start --read-only    # view only
+./term status
+./term stop                 # back to the plain talk-to-genie server (no terminal)
 ```
 
 Reload the page after `start` or `stop`; both restart the server and drop the audio connection.
 The terminal reconnects by itself after a restart.
 
 When you tap the circle and the microphone connects, the server turns on Claude's voice input in the target pane
-(`voice_tap.py` in the repo root, shared with the plain page and rtc-audio-phone). It checks `claude-voice-tap --dry-run` first:
+(`voice_tap.py` in the repo root, shared with the plain page and talk-to-genie phone). It checks `claude-voice-tap --dry-run` first:
 not recording → Space, then it checks that recording really started and tries again (3 times at most); already recording → no key,
 only the start chime; typed text in the input box (tapping would send it) → waits up to 30 s for it to clear.
 The simple `claude/claude-voice-tap` here has no `--dry-run`, so this needs a script that prints `할 일: start|stop|send`.
-Off: `RTC_AUDIO_TERM_VOICE_TAP=0`; another script: `RTC_AUDIO_TERM_VOICE_TAP=<path>`.
+Off: `GENIE_TERM_VOICE_TAP=0`; another script: `GENIE_TERM_VOICE_TAP=<path>`.
 
 ## Files, pictures and videos in the terminal
 
@@ -165,7 +165,7 @@ Four tools with the same shape: `X [open] WHAT`, `X close`, `X help`. They retur
 ```
 
 Text opens in an ordinary floating pane, so any terminal shows it. Pictures and videos go to
-**every terminal attached to tmux that can draw them**: rtc-audio-term browsers (xterm.js), kitty and ghostty, also
+**every terminal attached to tmux that can draw them**: talk-to-genie term browsers (xterm.js), kitty and ghostty, also
 over ssh. tmux tells them apart by `#{client_termtype}`. Terminals without a key press for an hour are left out (`--all` includes them,
 `--browser` only browsers, `--to /dev/pts/N` picks one). With none attached they exit 3. They cannot tell which terminal the person is
 looking at. The pane needs tmux 3.7 or later; it takes no keys, so Claude Code below it stays usable. `--split` makes a normal pane.
@@ -175,10 +175,10 @@ PNG, or JPEG for browsers, which decode it by content. It is drawn in a pane of 
 over a scrolling pane they scroll away. When a terminal switches to another tmux window the picture is removed there and drawn again
 when it comes back.
 
-Converted PDFs stay in `~/.cache/rtc-audio-term` (readable only by you) for 30 days, named by the content of the file: the next page opens
+Converted PDFs stay in `~/.cache/talk-to-genie` (readable only by you) for 30 days, named by the content of the file: the next page opens
 at once, and a changed file is converted again. LibreOffice does office files, `rhwp` does HWP/HWPX.
 
-vidcat: one ffmpeg plays the sound on this machine (RTC-Speaker after `rtc-audio all`; it does not travel over ssh) and makes the pictures.
+vidcat: one ffmpeg plays the sound on this machine (RTC-Speaker after `talk-to-genie all`; it does not travel over ssh) and makes the pictures.
 Browsers get 12 JPEG frames a second (0.2-0.45 MB/s each), kitty and ghostty 8 PNG frames (about 1-3 MB/s each); a slow terminal
 skips frames. On a slow ssh link this also slows down typing: leave that terminal out or lower `--fps`.
 
@@ -199,9 +199,9 @@ What does not work here (checked with tmux 3.8 and xterm.js 6.1.0-beta.340, addo
 - **Terminal size**: the browser client is attached without `ignore-size`. With tmux `window-size latest` the window
   takes the browser's size while you use the browser, and the original terminal's size once you type there.
 - **Nerd Font icons**: the server cuts the icon range out of a Nerd Font on this machine (`fc-match`, or
-  `RTC_AUDIO_TERM_FONT=<file>`) and embeds it in the page with `unicode-range`, so only icons use it and the
+  `GENIE_TERM_FONT=<file>`) and embeds it in the page with `unicode-range`, so only icons use it and the
   status line icons show on any device. The first start builds `nf-icons.woff2` (a few seconds).
-- **xterm.js**: version-pinned in `rtc_audio_term.py` (`XTERM`). The beta builds are used for the image addon's
+- **xterm.js**: version-pinned in `term_page.py` (`XTERM`). The beta builds are used for the image addon's
   Kitty support. Delete `vendor/` to download again after changing the versions.
 - **One tmux client per browser**: closing the page closes its client. `--read-only` is enforced by the server
   (input from the page is dropped), not by tmux, so other programs can still send keys to the session.
@@ -224,4 +224,4 @@ once xterm.js fixes the bug.
 ## Security
 
 Anyone on the network who opens the page sees the terminal, and without `--read-only` can type into it —
-that is a shell on this machine. Use it on a trusted network, and `./rtc-audio-term stop` when done.
+that is a shell on this machine. Use it on a trusted network, and `./term stop` when done.

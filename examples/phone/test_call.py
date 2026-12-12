@@ -5,7 +5,7 @@
 """kat 흉내 클라이언트. 실제 시간 속도로 음성을 보내고, 받은 답을 다시 받아써서 보여 준다."""
 import asyncio, base64, json, os, sys, time
 from websockets.asyncio.client import connect
-import auth, phone_server as server      # 서버는 RTC_AUDIO_PHONE_MODE=claude 로 띄운다
+import auth, phone_server as server      # 서버는 GENIE_PHONE_MODE=claude 로 띄운다
 
 async def speech(text):
     b = b"".join([c async for c in server.tts(text)])

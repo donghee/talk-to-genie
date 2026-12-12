@@ -12,8 +12,8 @@ def find(env):
 
 
 def live_on():
-    """rtc-audio-live 가 켜져 있는가. 그때는 라이브 모델이 듣고 있으니 Claude 의 녹음을 켜지 않는다 (같은 말이 두 번 들어간다)."""
-    try: os.kill(int((Path(__file__).parent / "examples/rtc-audio-live/live.pid").read_text()), 0); return True
+    """talk-to-genie live 가 켜져 있는가. 그때는 라이브 모델이 듣고 있으니 Claude 의 녹음을 켜지 않는다 (같은 말이 두 번 들어간다)."""
+    try: os.kill(int((Path(__file__).parent / "examples/live/live.pid").read_text()), 0); return True
     except (OSError, ValueError): return False
 
 
@@ -23,7 +23,7 @@ async def voice_tap(exe, target, log=logging.getLogger("voice-tap"), alive=lambd
     입력칸에 친 글이 있으면 누르지 않고 비워질 때까지 기다린다 (누르면 그 글이 보내진다)."""
     if not exe or not target:
         return
-    if live_on(): log.info("voice-tap: rtc-audio-live 가 켜져 있어 녹음을 켜지 않음"); return
+    if live_on(): log.info("voice-tap: talk-to-genie live 가 켜져 있어 녹음을 켜지 않음"); return
     async def run(*args):
         p = await asyncio.create_subprocess_exec(exe, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
         out, _ = await p.communicate()

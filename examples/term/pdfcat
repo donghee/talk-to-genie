@@ -9,12 +9,12 @@
   pdfcat help                  this text
 
 Needs ImageMagick and pdftoppm; LibreOffice for office files, `rhwp` for HWP. Converted documents are kept in
-~/.cache/rtc-audio-term for 30 days. Exits 3 if no attached terminal can show pictures.
+~/.cache/talk-to-genie for 30 days. Exits 3 if no attached terminal can show pictures.
 """
 import functools, hashlib, os, re, sys, tempfile, threading, time
 from termpic import background, cli, die, DOCS, panes, run, size, start, tmux, Show
 
-CACHE = os.path.expanduser("~/.cache/rtc-audio-term")
+CACHE = os.path.expanduser("~/.cache/talk-to-genie")
 
 
 def to_pdf(path):

@@ -1,7 +1,7 @@
-# rtc-audio-phone
+# talk-to-genie phone
 
 Talk to Claude Code with an ordinary **phone call**, and watch its terminal in the browser.
-It is [rtc-audio-term](../rtc-audio-term) with the WebRTC microphone/speaker button replaced by a link that calls a
+It is [talk-to-genie term](../term) with the WebRTC microphone/speaker button replaced by a link that calls a
 Korean 070 number from [kat (한국AI통신)](https://koreaaitel.com).
 
 ```
@@ -9,12 +9,12 @@ phone call ──▶ kat ──▶ nginx (wss) ──▶ phone_server.py ──�
      ▲                                             │
      └─────────────────────────────────────────────┴──────◀── RTC-Speaker ◀── TTS and other Linux sound
 
-browser (same network) ──▶ page: call link (tel:070…) + tmux terminal (/tty/, same code as rtc-audio-term)
+browser (same network) ──▶ page: call link (tel:070…) + tmux terminal (/tty/, same code as talk-to-genie term)
 ```
 
 ## Requirements
 
-- Everything rtc-audio and [rtc-audio-term](../rtc-audio-term/README.md) need, including `rtc-audio cert` and the Claude Code voice setup
+- Everything talk-to-genie and [talk-to-genie term](../term/README.md) need, including `talk-to-genie cert` and the Claude Code voice setup
 - A public nginx server with a domain and TLS certificate (see [nginx](#nginx))
 - `ffmpeg`, `python3`, `curl`
 - A kat account with a 070 number, and an API key from its console ("개발자 › API 키"; phone-number write permission for that number is enough)
@@ -22,19 +22,19 @@ browser (same network) ──▶ page: call link (tel:070…) + tmux terminal (/
 ## Use
 
 ```bash
-./rtc-audio-phone setup     # once: public nginx address, your mobile number, kat account ID / API key / 070 number
-rtc-audio all               # Claude Code's voice input and TTS use RTC-Mic / RTC-Speaker (undo: rtc-audio local)
-./rtc-audio-phone start     # run it in the Claude Code tmux pane; or pass a tmux target
-./rtc-audio-phone call 01012345678   # call out from the 070 number (allowed numbers only)
-./rtc-audio-phone status
-./rtc-audio-phone stop      # stop answering, back to the plain rtc-audio page
+./phone setup     # once: public nginx address, your mobile number, kat account ID / API key / 070 number
+talk-to-genie all               # Claude Code's voice input and TTS use RTC-Mic / RTC-Speaker (undo: talk-to-genie local)
+./phone start     # run it in the Claude Code tmux pane; or pass a tmux target
+./phone call 01012345678   # call out from the 070 number (allowed numbers only)
+./phone status
+./phone stop      # stop answering, back to the plain talk-to-genie page
 ```
 
 1. Open `http://<linux-ip>:8790` on the phone. The circle is green when calls are answered; tap it to call.
 2. After "소리를 연결할게요" the call is RTC-Mic and RTC-Speaker. `claude-voice-tap` then starts Claude's voice input in
-   the pane, under the same condition as rtc-audio-term (only if it would *start* recording).
+   the pane, under the same condition as talk-to-genie term (only if it would *start* recording).
 
-`start` replaces the page that rtc-audio or rtc-audio-term was serving on :8790/:8791, and points the 070 number at your nginx address.
+`start` replaces the page that talk-to-genie or talk-to-genie term was serving on :8790/:8791, and points the 070 number at your nginx address.
 Options: `--read-only` (terminal is view only, no voice tap), `--no-register` (don't touch the number; for testing),
 `--claude` (a separate, read-only Claude answers instead of the virtual devices; needs `OPENAI_API_KEY` and the `pickle` skill).
 
@@ -49,9 +49,9 @@ kat fetches what to do from `/stream?call=<one-time value>` when the call is ans
 
 ### Recordings
 
-Every call through the virtual devices is saved to `~/.local/share/rtc-audio-phone/recordings/` while it passes through the relay:
+Every call through the virtual devices is saved to `~/.local/share/talk-to-genie/recordings/` while it passes through the relay:
 `20260102-030405_01012345678-to-07012345678_3m20s.wav` (start, caller, called number, length). The other person is on the left channel, what they heard on
-the right, about 115 MB an hour. The files are readable only by you and are never deleted automatically. `RTC_AUDIO_PHONE_RECORD` sets another
+the right, about 115 MB an hour. The files are readable only by you and are never deleted automatically. `GENIE_PHONE_RECORD` sets another
 folder, `0` turns it off. Callers are not told that they are recorded: tell them if other people use the number.
 
 ## nginx
@@ -84,11 +84,11 @@ The relay listens on all addresses (`0.0.0.0:8792`, plain `ws`). If nginx runs o
 that nginx in:
 
 ```bash
-RTC_AUDIO_PHONE_PROXY=<nginx-ip> ./rtc-audio-phone start   # or put the line RTC_AUDIO_PHONE_PROXY=<nginx-ip> in .env
+GENIE_PHONE_PROXY=<nginx-ip> ./phone start   # or put the line GENIE_PHONE_PROXY=<nginx-ip> in .env
 ```
 
 Without `PROXY`, anyone who can reach the port can fake `X-Real-IP`, so only the stream token protects the relay.
-If nginx cannot reach this machine, use SSH and keep the port private with `RTC_AUDIO_PHONE_BIND=127.0.0.1`:
+If nginx cannot reach this machine, use SSH and keep the port private with `GENIE_PHONE_BIND=127.0.0.1`:
 
 ```bash
 ssh -N -o ServerAliveInterval=15 -o ExitOnForwardFailure=yes -R 127.0.0.1:8792:127.0.0.1:8792 <nginx-server>
@@ -101,7 +101,7 @@ Proxy only `/stream`. Never proxy :8790/:8791: that page is a terminal on this m
 
 ## Settings
 
-Environment variables, all starting with `RTC_AUDIO_PHONE_`:
+Environment variables, all starting with `GENIE_PHONE_`:
 
 | Name | Default | |
 |---|---|---|
@@ -112,7 +112,7 @@ Environment variables, all starting with `RTC_AUDIO_PHONE_`:
 | `VOICE_TAP` | `claude-voice-tap` on PATH | another script, or `0` for off |
 | `VOICE` | `ko-KR-SunHiNeural` | edge-tts voice of the announcements |
 | `MODEL`, `WORKDIR` | `sonnet`, home | `--claude` mode only |
-| `DIR` | `~/.config/rtc-audio-phone` | secrets (0600) |
+| `DIR` | `~/.config/talk-to-genie` | secrets (0600) |
 
 `setup` does not ask for the kat account ID, API key or 070 number if a `.env` file in this folder has them (`chmod 600 .env`; git ignores it).
 They win over saved answers and are not copied anywhere.
@@ -126,7 +126,7 @@ KAT_PHONE_NUMBER=070...
 Change one answer of the setup: `python3 auth.py url|owner|kat`. Log: `phone.log`.
 
 More numbers that may call (landline or 070 too): `python3 auth.py owner-add 0212345678`, remove with `owner-del`, list with `owners`.
-They are kept in `~/.config/rtc-audio-phone/registered_phone_numbers` and apply from the next call, without a restart. `owner` replaces the whole list with one number.
+They are kept in `~/.config/talk-to-genie/registered_phone_numbers` and apply from the next call, without a restart. `owner` replaces the whole list with one number.
 
 For a short test, `python3 auth.py any on` accepts **every** caller, hidden numbers too: anyone who calls the 070 number can then
 talk to Claude on this machine and hear its sound. Turn it off with `any off` (applies from the next call).
@@ -158,8 +158,8 @@ uv run --script test_bridge.py    # both directions with test tones, on temporar
 `--claude` mode, with a simulated caller (uses OpenAI and Claude):
 
 ```bash
-export RTC_AUDIO_PHONE_DIR=/tmp/phone-test RTC_AUDIO_PHONE_LOCAL_TEST=1 RTC_AUDIO_PHONE_MODE=claude
-python3 auth.py setup; echo 01000000000 > $RTC_AUDIO_PHONE_DIR/registered_phone_numbers
+export GENIE_PHONE_DIR=/tmp/phone-test GENIE_PHONE_LOCAL_TEST=1 GENIE_PHONE_MODE=claude
+python3 auth.py setup; echo 01000000000 > $GENIE_PHONE_DIR/registered_phone_numbers
 uv run --script phone_server.py &
 uv run --script test_call.py "지금 무슨 일을 할 수 있어요?"
 ```

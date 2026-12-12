@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["websockets>=15", "edge-tts"]
 # ///
-"""kat 전화(Stream WebSocket) <-> Claude Code 또는 rtc-audio 중계 서버. 사용법은 README.md."""
+"""kat 전화(Stream WebSocket) <-> Claude Code 또는 talk-to-genie 중계 서버. 사용법은 README.md."""
 import asyncio, base64, fcntl, hmac, io, json, logging, os, re, shutil, sys, time, urllib.parse, urllib.request, uuid, wave
 from array import array
 from pathlib import Path
@@ -14,27 +14,27 @@ from websockets.asyncio.server import serve
 import auth
 
 HERE = Path(__file__).parent
-MODE = os.environ.get("RTC_AUDIO_PHONE_MODE", "bridge")          # bridge | claude
-PORT = int(os.environ.get("RTC_AUDIO_PHONE_PORT", "8792"))       # 8790·8791 은 rtc-audio 페이지가 쓴다
-# 전화가 이어지면 이 tmux 창의 Claude 음성 입력을 켠다 (rtc-audio-term 과 같은 claude-voice-tap). 끄기: VOICE_TAP=0
-TARGET = os.environ.get("RTC_AUDIO_PHONE_TARGET", "")
+MODE = os.environ.get("GENIE_PHONE_MODE", "bridge")          # bridge | claude
+PORT = int(os.environ.get("GENIE_PHONE_PORT", "8792"))       # 8790·8791 은 talk-to-genie 페이지가 쓴다
+# 전화가 이어지면 이 tmux 창의 Claude 음성 입력을 켠다 (talk-to-genie term 과 같은 claude-voice-tap). 끄기: VOICE_TAP=0
+TARGET = os.environ.get("GENIE_PHONE_TARGET", "")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import voice_tap     # / 와 /term 도 같이 쓰는 파일
-VOICE_TAP = voice_tap.find("RTC_AUDIO_PHONE_VOICE_TAP")
-BRIDGE_SOURCE = os.environ.get("RTC_AUDIO_PHONE_BRIDGE_SOURCE", "rtc_speaker.monitor")   # 이 소리를 전화로 보낸다
-BRIDGE_SINK = os.environ.get("RTC_AUDIO_PHONE_BRIDGE_SINK", "rtc_mic_sink")              # 전화 소리를 여기에 튼다 → RTC-Mic
+VOICE_TAP = voice_tap.find("GENIE_PHONE_VOICE_TAP")
+BRIDGE_SOURCE = os.environ.get("GENIE_PHONE_BRIDGE_SOURCE", "rtc_speaker.monitor")   # 이 소리를 전화로 보낸다
+BRIDGE_SINK = os.environ.get("GENIE_PHONE_BRIDGE_SINK", "rtc_mic_sink")              # 전화 소리를 여기에 튼다 → RTC-Mic
 KAT_IP = "34.64.147.48"          # docs: 네트워크 (IP 허용목록) Stream 출발지
 # 다른 컴퓨터의 nginx 가 붙을 수 있게 모든 주소에 연다. 시험 모드는 IP 확인이 느슨해서 이 컴퓨터에만 연다
-BIND = os.environ.get("RTC_AUDIO_PHONE_BIND") or ("127.0.0.1" if os.environ.get("RTC_AUDIO_PHONE_LOCAL_TEST") == "1" else "0.0.0.0")
-PROXY = set((os.environ.get("RTC_AUDIO_PHONE_PROXY") or auth.dotenv().get("RTC_AUDIO_PHONE_PROXY", "")).replace(",", " ").split())   # nginx 의 IP. 주면 거기서 온 접속만 받는다
+BIND = os.environ.get("GENIE_PHONE_BIND") or ("127.0.0.1" if os.environ.get("GENIE_PHONE_LOCAL_TEST") == "1" else "0.0.0.0")
+PROXY = set((os.environ.get("GENIE_PHONE_PROXY") or auth.dotenv().get("GENIE_PHONE_PROXY", "")).replace(",", " ").split())   # nginx 의 IP. 주면 거기서 온 접속만 받는다
 IP_HEADER = "X-Real-IP"          # nginx 가 $remote_addr 로 덮어써야 한다. 그냥 넘기면 위조될 수 있다
-LOCAL_TEST = os.environ.get("RTC_AUDIO_PHONE_LOCAL_TEST") == "1"
-MODEL = os.environ.get("RTC_AUDIO_PHONE_MODEL", "sonnet")
-VOICE = os.environ.get("RTC_AUDIO_PHONE_VOICE", "ko-KR-SunHiNeural")
-STT_MODEL = os.environ.get("RTC_AUDIO_PHONE_STT_MODEL", "gpt-4o-mini-transcribe")
-WORKDIR = os.environ.get("RTC_AUDIO_PHONE_WORKDIR", str(Path.home()))
+LOCAL_TEST = os.environ.get("GENIE_PHONE_LOCAL_TEST") == "1"
+MODEL = os.environ.get("GENIE_PHONE_MODEL", "sonnet")
+VOICE = os.environ.get("GENIE_PHONE_VOICE", "ko-KR-SunHiNeural")
+STT_MODEL = os.environ.get("GENIE_PHONE_STT_MODEL", "gpt-4o-mini-transcribe")
+WORKDIR = os.environ.get("GENIE_PHONE_WORKDIR", str(Path.home()))
 MAX_CALL_SEC = 1800
-RECORD = os.environ.get("RTC_AUDIO_PHONE_RECORD") or str(Path.home() / ".local/share/rtc-audio-phone/recordings")      # 통화 녹음을 둘 폴더. 0 이면 안 한다
+RECORD = os.environ.get("GENIE_PHONE_RECORD") or str(Path.home() / ".local/share/talk-to-genie/recordings")      # 통화 녹음을 둘 폴더. 0 이면 안 한다
 TOOLS = "Read,Glob,Grep,WebSearch"
 HOME = str(Path.home())
 # 홈의 숨김 파일(키·토큰·셸 기록)과 흔한 비밀 파일은 읽지 못하게 한다.
@@ -42,7 +42,7 @@ DENY = [f"Read(/{HOME}/.*)", f"Read(/{HOME}/.*/**)", "Read(**/.env*)", "Read(**/
         "Read(**/*.key)", "Read(**/*secret*)", "Read(**/*credential*)", "Read(**/*token*)",
         "Read(**/.git/**)"]
 
-log = logging.getLogger("rtc-audio-phone")
+log = logging.getLogger("phone")
 
 # ── 오디오 ──────────────────────────────────────────────
 def _ulaw(b):
@@ -224,12 +224,12 @@ async def sentences(chunks):
             if s: yield s
     if s := speakable(buf): yield s
 
-# ── 브리지 (rtc-audio) ───────────────────────────────────
+# ── 브리지 (talk-to-genie) ───────────────────────────────────
 class Bridge:
     """전화 소리를 BRIDGE_SINK 에 틀고, BRIDGE_SOURCE 의 소리를 20ms μ-law 조각으로 낸다."""
     FRAME = 160
     # 장치가 사라져도 다른 장치(진짜 마이크 등)로 옮겨 붙지 않게 한다
-    ARGS = ["--format=ulaw", "--rate=8000", "--channels=1", "--raw", "--client-name=rtc-audio-phone",
+    ARGS = ["--format=ulaw", "--rate=8000", "--channels=1", "--raw", "--client-name=genie-phone",
             "--property=node.dont-reconnect=true", "--property=node.dont-fallback=true"]
 
     def __init__(self):
@@ -528,7 +528,7 @@ async def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("websockets").setLevel(logging.WARNING)
     if MODE not in ("claude", "bridge"):
-        raise SystemExit("RTC_AUDIO_PHONE_MODE 는 claude 또는 bridge 여야 한다")
+        raise SystemExit("GENIE_PHONE_MODE 는 claude 또는 bridge 여야 한다")
     if MODE == "claude" and not os.environ.get("OPENAI_API_KEY"):
         raise SystemExit("OPENAI_API_KEY 가 없다")
     async with serve(handler, BIND, PORT, process_request=gate, max_size=2**20):

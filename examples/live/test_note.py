@@ -4,7 +4,7 @@
 # ///
 """터미널의 Claude 에게 주는 말(NOTE)을 대화마다 첫 일에 한 번만 붙이는지 본다. 터미널에 입력하지 않고, 라이브 모델에도 접속하지 않는다 (가짜로 바꾼다)."""
 import asyncio, os, sys, time
-os.environ.setdefault("RTC_AUDIO_LIVE_TARGET", "x"); sys.dont_write_bytecode = True
+os.environ.setdefault("GENIE_LIVE_TARGET", "x"); sys.dont_write_bytecode = True
 import live
 typed, sid, on = [], "a", set()      # on: 이어져 있는 전화
 async def calls(): return on

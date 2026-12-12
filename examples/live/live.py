@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["google-genai>=1.50", "websockets>=15"]
 # ///
-"""rtc-audio-live: 앞에서는 라이브 모델이 끊김 없이 대화하고, 일은 tmux 창의 Claude Code 에게 맡긴다.
+"""talk-to-genie live: 앞에서는 라이브 모델이 끊김 없이 대화하고, 일은 tmux 창의 Claude Code 에게 맡긴다.
 
   RTC-Mic (브라우저나 전화로 하는 말) → 라이브 모델 → RTC-Speaker (브라우저나 전화로 들리는 말)
                                            ↕ 도구: ask_claude, ask_quick, read_terminal, press_key, call_phone
@@ -19,7 +19,7 @@ import live_model
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "parallel-assistant"))
 import parallel
 
-E = lambda name, default: os.environ.get("RTC_AUDIO_LIVE_" + name) or default
+E = lambda name, default: os.environ.get("GENIE_LIVE_" + name) or default
 TARGET = E("TARGET", "")
 MODEL = E("MODEL", live_model.DEFAULT)        # API 의 전체 이름: gemini-4-live, qwen-audio-3.1-live, qwen-audio-3.1-realtime-plus
 VOICE = E("VOICE", "Kore")
@@ -29,12 +29,12 @@ TASK_SEC = 900                                # Claude 를 기다리는 시간
 QUICK_STYLE = """실시간 통화 중에 맡긴 일이다. 답을 두 부분으로 쓰고, 사이에 --- 만 있는 줄을 하나 둔다.
 앞: 그대로 말로 전할 두세 문장. 목록, 주소, 표는 쓰지 않는다.
 뒤: 화면에 보여 줄 자세한 내용. 여러 가지를 찾았으면 번호를 붙여 하나씩 쓰고 날짜와 출처 주소를 붙인다."""      # ask_quick 의 답
-PHONE = Path(__file__).resolve().parent.parent / "rtc-audio-phone"
+PHONE = Path(__file__).resolve().parent.parent / "phone"
 RESUME_SEC = 120                              # 끊긴 뒤 이 안에 다시 이어지면 하던 대화를 이어 간다
 CALL_GAP, CALLS_PER_HOUR = 60, 5              # 전화를 다시 걸 수 있는 간격(초), 한 시간에 걸 수 있는 횟수
 KEYS = ["Enter", "Escape", "Up", "Down", "Left", "Right", "Tab", "Space", *"123456789"]
 log = logging.getLogger("live")      # 기록과 터미널에 넣는 글은 사용자가 쓰는 말과 상관없이 영어로 쓴다. 말한 내용과 맡긴 일만 그대로
-LABEL = {"나": "Me", "지니": "Genie"}      # 기록에 적는 이름. rtc-audio-live status 가 이 줄을 뺀다
+LABEL = {"나": "Me", "지니": "Genie"}      # 기록에 적는 이름. talk-to-genie live status 가 이 줄을 뺀다
 
 PROMPT = Path(E("PROMPT", "") or Path(__file__).resolve().parent / "prompt.md")      # 라이브 모델에게 주는 말. 새 대화마다 다시 읽는다
 # 터미널의 Claude 에게 주는 말. 대화마다, 새 전화마다 첫 일에 한 번만 붙인다. 에이전트 모드는 여기 적힌 것이 기본이고, 통화에서 말로 바꿀 수 있다
@@ -167,7 +167,7 @@ class Claude:
         return "아직 하는 중이다. 지금 화면:\n" + (await screen())[-1500:]
 
 
-# ── 전화 걸기 (rtc-audio-phone) ──────────────────────────
+# ── 전화 걸기 (talk-to-genie phone) ──────────────────────────
 async def dial(number):
     """call.py 로 건다. 등록 여부, 통화 중, 전화 서비스가 켜졌는지는 거기서도 본다."""
     p = await asyncio.create_subprocess_exec(sys.executable, "call.py", number, cwd=PHONE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
@@ -188,7 +188,7 @@ class Phone:
     async def call(self, last4, confirmed, user_spoke):
         """user_spoke: 사용자의 말이 마지막으로 들어온 때"""
         own, last4, now = self.numbers(), re.sub(r"\D", "", str(last4 or ""))[-4:], time.monotonic()
-        if not own: return "등록된 번호가 없다. 컴퓨터에서 rtc-audio-phone setup 을 해야 한다"
+        if not own: return "등록된 번호가 없다. 컴퓨터에서 talk-to-genie phone setup 을 해야 한다"
         listing = "걸 수 있는 번호의 끝 네 자리: " + ", ".join(sorted({o[-4:] for o in own}))
         if len(last4) < 4: return listing + ". 어디로 걸지 사용자에게 물어라"
         hit = [o for o in own if o.endswith(last4)]
@@ -211,7 +211,7 @@ class Phone:
 
 
 # ── 소리 ────────────────────────────────────────────────
-NO_MOVE = ["--property=node.dont-reconnect=true", "--property=node.dont-fallback=true", "--client-name=rtc-audio-live"]
+NO_MOVE = ["--property=node.dont-reconnect=true", "--property=node.dont-fallback=true", "--client-name=genie-live"]
 
 class Player:
     """라이브 모델의 말(24kHz)을 실제 속도로 튼다. 끼어들면 아직 안 튼 것을 버린다."""
@@ -237,10 +237,10 @@ async def someone():
 
 # ── 대화 ────────────────────────────────────────────────
 async def calls():
-    """지금 마이크를 이은 전화들의 번호(sink-input). rtc-audio-phone 이 붙인 이름으로 안다. 못 읽으면 None."""
+    """지금 마이크를 이은 전화들의 번호(sink-input). talk-to-genie phone 이 붙인 이름으로 안다. 못 읽으면 None."""
     sinks = dict(l.split("\t")[:2] for l in (await run("pactl", "list", "short", "sinks")).splitlines() if "\t" in l)
     try: return {i["index"] for i in json.loads(await run("pactl", "-f", "json", "list", "sink-inputs"))
-                 if sinks.get(str(i["sink"])) == MIC_SINK and i["properties"].get("application.name") == "rtc-audio-phone"}
+                 if sinks.get(str(i["sink"])) == MIC_SINK and i["properties"].get("application.name") == "genie-phone"}
     except (ValueError, KeyError, TypeError): return None
 
 class Live:
@@ -404,5 +404,5 @@ async def main():
     except asyncio.CancelledError: log.info("off")
 
 if __name__ == "__main__":
-    if not TARGET or (no := live_model.missing(Path(__file__).resolve().parent, MODEL)): sys.exit("missing: " + (" ".join(no) if TARGET else "RTC_AUDIO_LIVE_TARGET"))
+    if not TARGET or (no := live_model.missing(Path(__file__).resolve().parent, MODEL)): sys.exit("missing: " + (" ".join(no) if TARGET else "GENIE_LIVE_TARGET"))
     asyncio.run(main())

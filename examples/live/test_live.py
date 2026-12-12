@@ -24,7 +24,7 @@ async def main(target, out):
     said = [(n, await speech(t), w) for n, t, w in SAY]
     p = lambda *a, **k: asyncio.create_subprocess_exec(*a, **k)
     rec = await p("parec", "-d", SPK + ".monitor", "--format=s16le", "--rate=16000", "--channels=1", "--raw", "--latency-msec=20", stdout=-1)
-    live = await p("uv", "run", "-q", "--script", "live.py", env={**os.environ, "RTC_AUDIO_LIVE_TARGET": target, "RTC_AUDIO_LIVE_MIC_SINK": MIC, "RTC_AUDIO_LIVE_SPEAKER": SPK}, stdout=-1)
+    live = await p("uv", "run", "-q", "--script", "live.py", env={**os.environ, "GENIE_LIVE_TARGET": target, "GENIE_LIVE_MIC_SINK": MIC, "GENIE_LIVE_SPEAKER": SPK}, stdout=-1)
     log = []
     async def logs():
         async for l in live.stdout: log.append(l.decode()); print(l.decode(), end="", flush=True)

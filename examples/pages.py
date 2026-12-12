@@ -2,19 +2,19 @@
 # requires-python = ">=3.12,<3.14"
 # dependencies = ["aiortc>=1.17", "aiohttp>=3.9", "fonttools>=4.40", "brotli"]
 # ///
-"""한 서버에서 주소로 화면을 고른다:  / = WebRTC(rtc-audio),  /term = 터미널(rtc-audio-term),  /phone = 070 전화(rtc-audio-phone),
-/live = /term 과 같은 화면인데 라이브 모델과 바로 대화한다(rtc-audio-live 가 켜져 있을 때)
+"""한 서버에서 주소로 화면을 고른다:  / = WebRTC(talk-to-genie),  /term = 터미널(talk-to-genie term),  /phone = 070 전화(talk-to-genie phone),
+/live = /term 과 같은 화면인데 라이브 모델과 바로 대화한다(talk-to-genie live 가 켜져 있을 때)
 
-rtc-audio term, rtc-audio phone, rtc-audio live 가 이 서버를 띄운다. 로그인은 없다: 이 주소에 닿는 사람은 누구나 터미널을 쓸 수 있다.
+talk-to-genie term, talk-to-genie phone, talk-to-genie live 가 이 서버를 띄운다. 로그인은 없다: 이 주소에 닿는 사람은 누구나 터미널을 쓸 수 있다.
 """
 import json, os, re, sys
 from urllib.parse import urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-for k in ("TARGET", "READONLY"):      # rtc-audio-term 으로 켰을 때의 대상을 전화 페이지 모듈에도 넘긴다
-    if os.environ.get("RTC_AUDIO_TERM_" + k): os.environ.setdefault("RTC_AUDIO_PHONE_" + k, os.environ["RTC_AUDIO_TERM_" + k])
-sys.path.insert(0, os.path.join(HERE, "rtc-audio-phone"))
-import rtc_audio_phone as phone
+for k in ("TARGET", "READONLY"):      # talk-to-genie term 으로 켰을 때의 대상을 전화 페이지 모듈에도 넘긴다
+    if os.environ.get("GENIE_TERM_" + k): os.environ.setdefault("GENIE_PHONE_" + k, os.environ["GENIE_TERM_" + k])
+sys.path.insert(0, os.path.join(HERE, "phone"))
+import phone_page as phone
 from aiohttp import web
 sys.path.insert(0, os.path.dirname(HERE))
 import voice_tap as rtc_voice_tap
@@ -34,19 +34,19 @@ LIVE_CSS = """#n span{display:block}#lw,#lq{font-size:.82rem;color:#999}#lw{marg
 LIVE_JS = """<script>(()=>{      // 앞 스크립트의 이름과 겹치지 않게 묶는다
 const h=document.getElementById('lh'),p=document.getElementById('lp'),on=h.innerHTML;
 async function live(){let t='Server not reachable',d={};      // 라이브 모델이 꺼져 있으면 말해도 아무도 듣지 않으므로 알려 준다
-  try{const r=await fetch('/live/status',{cache:'no-store'});if(r.ok){d=await r.json();t=d.on?on:'<b>Live is off.</b> Run rtc-audio live on the computer.'}}catch(e){}
+  try{const r=await fetch('/live/status',{cache:'no-store'});if(r.ok){d=await r.json();t=d.on?on:'<b>Live is off.</b> Run talk-to-genie live on the computer.'}}catch(e){}
   p.hidden=!(d.number&&d.ready);p.className=d.busy?'busy':'';p.textContent=d.busy?'On a call':'☎ '+d.display;      // 누르면 바로 전화 앱이 걸 준비를 한다
   if(d.busy)p.removeAttribute('href');else p.href='tel:'+d.number;
   if(h.dataset.t!==t){h.dataset.t=t;h.innerHTML=t}}
 live();setInterval(live,5000);
 })()</script></body>"""
-LIVE_PAGE = (term.PAGE.replace("<title>RTC Audio Term</title>", "<title>RTC Audio Live</title>", 1)
+LIVE_PAGE = (term.PAGE.replace("<title>talk-to-genie term</title>", "<title>talk-to-genie live</title>", 1)
              .replace(HINT, LIVE_HINT, 1).replace("</style>", LIVE_CSS + "</style>", 1).replace("</body>", LIVE_JS, 1))
-assert all(x in LIVE_PAGE for x in ("Just talk.", "/live/status", "RTC Audio Live", "#lp.busy"))
+assert all(x in LIVE_PAGE for x in ("Just talk.", "/live/status", "talk-to-genie live", "#lp.busy"))
 
 # /live/phone: 웹 대신 전화로 할 때 쓰는 것을 모은 페이지
 LIVE_PHONE_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>RTC Audio Live Phone</title><style>
+<title>talk-to-genie live phone</title><style>
 body{margin:0;background:#111;color:#eee;font:16px/1.5 system-ui,sans-serif}main{max-width:26rem;margin:0 auto;padding:1.5rem 1.2rem}
 h1{font-size:1.3rem;margin:0 0 1.2rem}h2{font-size:1rem;margin:1.8rem 0 .3rem}p{margin:.2rem 0 .7rem;color:#aaa;font-size:.92rem}a{color:#8ab4f8}
 #p{display:inline-block;padding:.6rem 1.2rem;border-radius:2rem;background:#1f6f3a;color:#fff;text-decoration:none}#p.busy{background:#b26a00}#p.off{background:#333;color:#999}

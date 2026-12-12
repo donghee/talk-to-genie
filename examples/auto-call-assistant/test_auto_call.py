@@ -6,8 +6,8 @@
 import asyncio, base64, json, os, subprocess, sys, tempfile, time, urllib.request
 from pathlib import Path
 tmp = tempfile.TemporaryDirectory(); PORT = "18892"
-os.environ.update(RTC_AUDIO_PHONE_DIR=tmp.name, RTC_AUDIO_PHONE_LOCAL_TEST="1", RTC_AUDIO_PHONE_MODE="bridge", RTC_AUDIO_PHONE_PORT=PORT,
-                  RTC_AUDIO_PHONE_URL="wss://test.example/stream", RTC_AUDIO_PHONE_PROXY="127.0.0.1", RTC_AUDIO_PHONE_VOICE_TAP="0",
+os.environ.update(GENIE_PHONE_DIR=tmp.name, GENIE_PHONE_LOCAL_TEST="1", GENIE_PHONE_MODE="bridge", GENIE_PHONE_PORT=PORT,
+                  GENIE_PHONE_URL="wss://test.example/stream", GENIE_PHONE_PROXY="127.0.0.1", GENIE_PHONE_VOICE_TAP="0",
                   AUTO_CALL_DIR=sys.argv[1] if len(sys.argv) > 1 else tmp.name + "/out")
 import auto_call as A
 import edge_tts, numpy as np
@@ -46,7 +46,7 @@ def api(method, path, body=None):
 
 async def main():
     global loop; loop = asyncio.get_running_loop(); A.phone.api = api
-    srv = await asyncio.create_subprocess_exec("uv", "run", "-q", "--script", "phone_server.py", cwd=A.HERE.parent / "rtc-audio-phone", stderr=-3)
+    srv = await asyncio.create_subprocess_exec("uv", "run", "-q", "--script", "phone_server.py", cwd=A.HERE.parent / "phone", stderr=-3)
     try:
         await asyncio.sleep(4); sys.argv = ["x", "2222", "오늘 몸 상태가 어떤지, 아픈 데가 있는지 물어봐 줘", "--name", "홍길동", "--from", "김철수"]; await A.main()
     finally: srv.terminate(); await srv.wait()

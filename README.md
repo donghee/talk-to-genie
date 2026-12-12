@@ -4,8 +4,6 @@
 Claude Code runs in a tmux pane on a Linux machine; you talk to it and hear its answers from somewhere else: a browser on your phone,
 an ordinary phone call, or a live voice model that talks with you while Claude works.
 
-The project was called `rtc-audio` before. The examples keep that name, and `./rtc-audio` is a link to `./talk-to-genie`, so the old command still works.
-
 All of these share one base, `talk-to-genie` itself: it turns a web browser into a **speaker and microphone for Linux** over WebRTC.
 No app to install: open a page in Safari/Chrome on the same network and tap once. It works without Claude Code too, for any Linux program.
 
@@ -17,9 +15,9 @@ No app to install: open a page in Safari/Chrome on the same network and tap once
 
 Each one tries a different way of talking to Claude Code:
 
-- [`rtc-audio-term`](examples/rtc-audio-term): puts the tmux terminal under the audio button, so one browser page is enough to talk to Claude Code and watch it work.
-- [`rtc-audio-phone`](examples/rtc-audio-phone): replaces the browser's audio with an ordinary phone call through a Korean 070 number, in both directions.
-- [`rtc-audio-live`](examples/rtc-audio-live): puts Gemini Live in front for a natural conversation you can interrupt, and hands the real work to Claude Code in tmux.
+- [`talk-to-genie term`](examples/term): puts the tmux terminal under the audio button, so one browser page is enough to talk to Claude Code and watch it work.
+- [`talk-to-genie phone`](examples/phone): replaces the browser's audio with an ordinary phone call through a Korean 070 number, in both directions.
+- [`talk-to-genie live`](examples/live): puts Gemini Live in front for a natural conversation you can interrupt, and hands the real work to Claude Code in tmux.
 - [`auto-call-assistant`](examples/auto-call-assistant): phones someone for you, asks what you wanted to know, and leaves a report, the conversation as text and a recording.
 - [`parallel-assistant`](examples/parallel-assistant): hands several lookups to several Claudes at once, as background sessions you can watch in `claude agents`, and collects the answers.
 
@@ -90,7 +88,7 @@ Then on the browser's device (iPhone example):
 ## Using it from another program
 
 `server.py` can be imported: `make_app(page)` returns the aiohttp app with the audio routes, `run(app)` serves it on the http/https ports.
-`RTC_AUDIO_SERVER=<file> talk-to-genie start` runs that file instead of `server.py`.
+`GENIE_SERVER=<file> talk-to-genie start` runs that file instead of `server.py`.
 
 The pages in [`examples`](#examples) are built this way.
 
