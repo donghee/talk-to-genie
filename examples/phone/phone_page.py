@@ -24,7 +24,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#111">
 <meta name="format-detection" content="telephone=no">
-<title>talk-to-genie phone</title>
+<title>Talk To Genie: Phone</title>
 <style>
 html,body{margin:0;height:100%;background:#111;color:#eee;font-family:-apple-system,sans-serif}
 body{display:flex;flex-direction:column}

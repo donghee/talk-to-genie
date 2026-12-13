@@ -91,7 +91,7 @@ pcs = set()
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#111">
-<title>talk-to-genie</title>
+<title>Talk To Genie</title>
 <style>
 html,body{margin:0;height:100%;background:#111;color:#eee;font-family:-apple-system,sans-serif;-webkit-user-select:none;user-select:none}
 #t{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent}

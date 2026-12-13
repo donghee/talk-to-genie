@@ -147,7 +147,7 @@ body{display:flex;flex-direction:column}#t{height:auto;padding:1rem 0 .6rem}
 #n{grid-column:2;grid-row:1/3;align-self:center;margin:0;max-width:21rem;font-size:.95rem;line-height:1.5;color:#bbb;text-align:left}#n b{color:#fff}
 """
 PAGE = (rtc.PAGE
-        .replace("<title>talk-to-genie</title>", "<title>talk-to-genie term</title>", 1)
+        .replace("<title>Talk To Genie</title>", "<title>Talk To Genie: Term</title>", 1)
         .replace("</style>", CSS + "</style>", 1)
         .replace('<div id="s">Tap to connect</div>', '<div id="s">Tap to connect</div><p id="n"><b>Speak after the rising chime.</b> It is not always listening.</p>', 1)
         .replace('<audio id="a"', '<iframe id="f" title="terminal" src="/tty/"></iframe>\n<audio id="a"', 1))

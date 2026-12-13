@@ -45,14 +45,14 @@ async function live(){let t='Server not reachable',d={};      // 라이브 모�
   if(h.dataset.t!==t){h.dataset.t=t;h.innerHTML=t}}
 live();setInterval(live,5000);
 })()</script></body>"""
-LIVE_PAGE = (term.PAGE.replace("<title>talk-to-genie term</title>", "<title>talk-to-genie live</title>", 1)
+LIVE_PAGE = (term.PAGE.replace("<title>Talk To Genie: Term</title>", "<title>Talk To Genie: Live</title>", 1)
              .replace(HINT, LIVE_HINT, 1).replace("</style>", LIVE_CSS + "</style>", 1).replace("</body>", LIVE_JS, 1)
              .replace("fetch('/offer',", "fetch('/offer?to=live',", 1))      # 라이브 전용 장치로 잇는다
-assert all(x in LIVE_PAGE for x in ("Just talk.", "/live/status", "talk-to-genie live", "#lp.busy", "/offer?to=live"))
+assert all(x in LIVE_PAGE for x in ("Just talk.", "/live/status", "<title>Talk To Genie: Live</title>", "#lp.busy", "/offer?to=live"))
 
 # /phone/options: 전화에 쓰는 것을 모은 페이지. 전화를 워키토키(/term 처럼 터미널의 Claude)로 할지 라이브(라이브 모델)로 할지도 여기서 고른다
 PHONE_OPTIONS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>talk-to-genie phone options</title><style>
+<title>Talk To Genie: Phone Options</title><style>
 body{margin:0;background:#111;color:#eee;font:16px/1.5 system-ui,sans-serif}main{max-width:26rem;margin:0 auto;padding:1.5rem 1.2rem}
 h1{font-size:1.3rem;margin:0 0 1.2rem}h2{font-size:1rem;margin:1.8rem 0 .3rem}p{margin:.2rem 0 .7rem;color:#aaa;font-size:.92rem}a{color:#8ab4f8}
 #p{display:inline-block;padding:.6rem 1.2rem;border-radius:2rem;background:#1f6f3a;color:#fff;text-decoration:none}#p.busy{background:#b26a00}#p.off{background:#333;color:#999}
