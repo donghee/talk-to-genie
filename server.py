@@ -76,7 +76,7 @@ async def pipe_mic(track, peer, sink=MIC_SINK):
             for f in rs.resample(frame):
                 proc.stdin.write(bytes(f.planes[0])[: f.samples * 2])
             await proc.stdin.drain()
-    except Exception as e:
+    except (Exception, asyncio.CancelledError) as e:
         log.info("mic from %s: end (%s)", peer, type(e).__name__)
     finally:
         if proc.returncode is None:
@@ -208,10 +208,15 @@ async def offer(request):
     pc = RTCPeerConnection(RTCConfiguration(iceServers=[]))
     pcs.add(pc)
 
+    tracks, mics = [], []      # 받은 마이크 트랙, 그것을 장치에 트는 일
+
     @pc.on("connectionstatechange")
     async def _():
         log.info("client %s: %s", request.remote, pc.connectionState)
+        if pc.connectionState == "connected":      # 실제로 이어진 뒤에만 장치를 연다. 이어지지 못한 연결의 트랙은 끝났다고 알려 주지도 않는다
+            while tracks: mics.append(asyncio.ensure_future(pipe_mic(tracks.pop(), request.remote, sink)))
         if pc.connectionState in ("failed", "closed", "disconnected"):
+            for t in mics: t.cancel()              # 안 닫으면 pacat 이 쌓여 PulseAudio 의 연결 수(64)가 꽉 찬다
             await pc.close(); pcs.discard(pc)
 
     # 한 연결로 듣기(서버 → 브라우저)와, mic 면 마이크(브라우저 → 서버)까지 함께 다룬다
@@ -219,7 +224,7 @@ async def offer(request):
         @pc.on("track")
         def on_track(track):
             if track.kind == "audio":
-                asyncio.ensure_future(pipe_mic(track, request.remote, sink))
+                tracks.append(track)
     if source not in source_tracks or source_tracks[source].readyState == "ended":
         source_tracks[source] = ParecTrack(source)
     await pc.setRemoteDescription(RTCSessionDescription(sdp=params["sdp"], type=params["type"]))

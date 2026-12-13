@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["google-genai>=1.50", "websockets>=15"]
+# dependencies = ["google-genai>=1.50", "websockets>=15", "sherpa-onnx>=1.10", "sentencepiece>=0.2", "numpy"]
 # ///
 """talk-to-genie live: 앞에서는 라이브 모델이 끊김 없이 대화하고, 일은 tmux 창의 하네스(Claude Code, Pi)에게 맡긴다.
 
@@ -27,6 +27,7 @@ VOICE = E("VOICE", "Kore")
 MIC_SINK = E("MIC_SINK", "live_mic")      # /live 페이지가 마이크 소리를 트는 곳. 여기에 소리를 트는 프로그램이 있으면 누가 이어진 것이다
 SPEAKER = E("SPEAKER", "live_speaker")
 INTERRUPT = E("INTERRUPT", "") == "1"         # 1 이면 끼어들 때 말을 멈춘다. 기본은 끝까지 말한다: 그동안 사용자가 한 말은 모델이 못 듣는다(2026-12-13 gemini-4-live 로 확인). Qwen 에는 안 통한다
+STOP = E("STOP", "1") == "1" and not INTERRUPT and not MODEL.startswith("qwen")      # 말하는 동안 "그만", "멈춰"에만 멈춘다 (stopword.py). 0 이면 끈다
 QUICK_STYLE = """실시간 통화 중에 맡긴 일이다. 답을 두 부분으로 쓰고, 사이에 --- 만 있는 줄을 하나 둔다.
 앞: 그대로 말로 전할 두세 문장. 목록, 주소, 표는 쓰지 않는다.
 뒤: 화면에 보여 줄 자세한 내용. 여러 가지를 찾았으면 번호를 붙여 하나씩 쓰고 날짜와 출처 주소를 붙인다."""      # ask_quick 의 답
@@ -125,7 +126,9 @@ NO_MOVE = ["--property=node.dont-reconnect=true", "--property=node.dont-fallback
 class Player:
     """라이브 모델의 말(24kHz)을 실제 속도로 튼다. 끼어들면 아직 안 튼 것을 버린다."""
     STEP = 24000 * 2 // 50      # 20ms
-    def __init__(self): self.buf = bytearray()
+    def __init__(self): self.buf, self.mute = bytearray(), False      # mute: 멈춘 답의 나머지를 버리는 중
+    def add(self, pcm):
+        if not self.mute: self.buf += pcm
     def clear(self): self.buf.clear()
     async def run(self):
         p = await asyncio.create_subprocess_exec("pacat", "--playback", "-d", SPEAKER, "--format=s16le", "--rate=24000", "--channels=1", "--raw",
@@ -164,6 +167,7 @@ class Live:
         self.ended, self.calls = 0.0, set()
         self.session, self.ready, self.handle, self.jobs, self.said = None, asyncio.Event(), None, set(), {"나": "", "지니": ""}
         self.prompt = PROMPT.read_text()      # 파일이 없으면 켤 때 바로 안다
+        self.stop, self.heard, self.talking = None, asyncio.Queue(50), 0.0      # 멈추는 말을 듣는 것, 거기 줄 소리, 지니가 마지막으로 말한 때
         self.tell, self.words, self.loud, self.wrote = asyncio.Lock(), 0, 0.0, 0.0      # 지니가 말한 글자 수, 사용자 소리·말이 마지막으로 있던 때
 
     def config(self):
@@ -275,6 +279,35 @@ class Live:
         self.jobs.discard(t)
         if not t.cancelled() and t.exception(): log.error("could not pass on the result: %s", type(t.exception()).__name__)
 
+    async def load_stop(self):
+        try:
+            import stopword
+            self.stop = await asyncio.to_thread(stopword.StopWord); log.info("stop words ready")
+        except Exception as e: log.warning("no stop words: %s %s", type(e).__name__, str(e)[:150])      # 없어도 대화는 된다
+
+    async def watch(self, session):
+        """지니가 말하는 동안 멈추라는 말이 들리면 그 답을 끊는다. 다른 말에는 아무것도 하지 않는다."""
+        while True:
+            pcm = await self.heard.get()
+            got = self.stop.reset() if pcm is None else await asyncio.to_thread(self.stop.feed, pcm)
+            if got is not True:
+                if got: log.info("heard while speaking, not a stop word: %s", got)      # 안 멈췄을 때 무엇으로 들었는지 알 수 있게
+                continue
+            log.info("stopped by the user"); self.player.mute = True; self.player.clear()
+            # 소리만 버리면 모델은 뒤에서 계속 말하느라 다음 말을 못 듣는다. 이 글이 하던 답을 바로 끝낸다
+            await session.send_client_content(turns={"role": "user", "parts": [{"text": "(사용자가 그만하라고 했다. '네.'라고만 말하고 다음 말을 기다려라)"}]}, turn_complete=True)
+
+    def hear_stop(self, pcm):
+        """지니가 말하는 동안의 마이크 소리만 watch 에 준다."""
+        if not self.stop: return
+        now = time.monotonic()
+        if self.player.buf: self.talking = now
+        if now - self.talking < 1: item = pcm
+        elif self.stop.fresh: return
+        else: item = None
+        if self.heard.full(): self.heard.get_nowait()      # 밀리면 오래된 것부터 버린다
+        self.heard.put_nowait(item)
+
     async def listen(self, session):
         p = await asyncio.create_subprocess_exec("parec", "-d", MIC_SINK + ".monitor", "--format=s16le", "--rate=16000", "--channels=1", "--raw",
                                                  "--latency-msec=20", *NO_MOVE, stdout=asyncio.subprocess.PIPE)
@@ -282,6 +315,7 @@ class Live:
             while True:
                 pcm = await p.stdout.readexactly(1280)      # 40ms
                 if max(map(abs, array("h", pcm))) > 1500: self.loud = time.monotonic()
+                self.hear_stop(pcm)
                 await session.send_realtime_input(audio=types.Blob(data=pcm, mime_type="audio/pcm;rate=16000"))
         finally:
             if p.returncode is None: p.kill()
@@ -294,15 +328,15 @@ class Live:
                 if m.tool_call:
                     for fc in m.tool_call.function_calls: self.job(self.tool(fc, session))
                 if not (c := m.server_content): continue
-                if c.interrupted: self.player.clear(); self.flush()
+                if c.interrupted: self.player.clear(); self.player.mute = False; self.flush()
                 if c.input_transcription and c.input_transcription.text:
                     self.wrote = time.monotonic()
                     if c.input_transcription.text.strip(): self.flush("지니")      # Qwen 은 빈 글로 온다
                     self.said["나"] += c.input_transcription.text
                 if c.output_transcription and c.output_transcription.text: self.flush("나"); self.said["지니"] += c.output_transcription.text; self.words += len(c.output_transcription.text)
                 for part in (c.model_turn.parts or []) if c.model_turn else []:
-                    if part.inline_data: self.player.buf += part.inline_data.data
-                if c.turn_complete: self.flush()
+                    if part.inline_data: self.player.add(part.inline_data.data)
+                if c.turn_complete: self.player.mute = False; self.flush()
 
     async def gone(self):
         miss = 0
@@ -328,7 +362,7 @@ class Live:
                         if hello or not self.handle:
                             await s.send_realtime_input(text="(끊겼다가 다시 연결됐다. 다시 연결됐다고만 짧게 말해라)" if back and self.handle else "(방금 연결됐다. '안녕하세요, 지니예요.'라고만 말하고 기다려라)")
                         hello = False
-                        tasks = [asyncio.create_task(self.listen(s)), asyncio.create_task(self.hear(s))]
+                        tasks = [asyncio.create_task(self.listen(s)), asyncio.create_task(self.hear(s)), asyncio.create_task(self.watch(s))]; self.player.mute = False
                         try: done, _ = await asyncio.wait([*tasks, gone], return_when=asyncio.FIRST_COMPLETED)
                         finally:
                             self.ready.clear()
@@ -348,6 +382,7 @@ class Live:
             await asyncio.gather(gone, play, return_exceptions=True)
 
     async def main(self):
+        if STOP: load = asyncio.create_task(self.load_stop())      # 처음에는 받느라 오래 걸리므로 기다리지 않는다
         log.info("waiting: tmux %s, %s", TARGET, MODEL)
         while True:
             if await someone():

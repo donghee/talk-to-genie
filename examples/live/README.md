@@ -1,7 +1,7 @@
 # talk-to-genie live
 
 An experiment: **talk naturally, let Claude Code or Pi do the work.** [Gemini Live](https://ai.google.dev/gemini-api/docs/live) is in front and
-holds the conversation. It finishes what it is saying, and does not hear what you say meanwhile; with `GENIE_LIVE_INTERRUPT=1` you can interrupt it. When something needs the computer, it hands the job to
+holds the conversation. It finishes what it is saying, and while it speaks only 그만 or 멈춰 ("stop") cuts it off; with `GENIE_LIVE_INTERRUPT=1` anything you say does. When something needs the computer, it hands the job to
 Claude Code or Pi in a tmux pane, keeps talking with you meanwhile, and tells you the result.
 
 ```
@@ -49,7 +49,10 @@ again when a browser comes back after more than two minutes, and when the pane s
 Every other job gets the one-line `BRIEF` (in the same files).
 The tools and the limits on phone calls are in `live.py`.
 
-Settings (`GENIE_LIVE_…`): `MODEL` (the full API name, default `gemini-4-live`; see below), `VOICE` (`Kore`), `PROMPT` (another prompt file), `MIC_SINK`, `SPEAKER`.
+Settings (`GENIE_LIVE_…`): `MODEL` (the full API name, default `gemini-4-live`; see below), `VOICE` (`Kore`), `PROMPT` (another prompt file), `MIC_SINK`, `SPEAKER`, `STOP` (`0`: no stop words).
+
+The stop words (`stopword.py`) are recognized on this computer by a small Korean model (sherpa-onnx, about 130 MB, downloaded once to `~/.cache/talk-to-genie/stopword`), because Gemini neither hears nor
+transcribes you while it speaks. Only the word by itself counts ("멈추지 마" does not). It does not work over the phone (8 kHz), or with Qwen.
 
 ### Pi, or another harness
 
