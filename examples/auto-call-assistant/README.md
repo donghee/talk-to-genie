@@ -9,7 +9,7 @@ auto_call.py ◀── ws ──▶ talk-to-genie phone relay ◀──▶ nginx
      └──▶ Gemini Live
 ```
 
-The call does not use the virtual devices (RTC-Mic, RTC-Speaker). So it cannot mix with a running `talk-to-genie live` or with other sound, there is
+The call does not use the virtual devices (Walkie Mic, Walkie Speaker). So it cannot mix with a running `talk-to-genie live` or with other sound, there is
 nothing to create or clean up per call, and the person on the phone cannot reach Claude Code: the only tool of the assistant is hanging up.
 
 ## Use
@@ -20,7 +20,7 @@ Needs a working [talk-to-genie phone](../phone) (`talk-to-genie phone`) and `GEM
 ./auto-call-assistant 5678 "Ask how they feel today and whether anything hurts" --name 홍길동 --from 김철수
 ```
 
-The number must be registered in talk-to-genie phone (`auth.py owner-add`, or the `/live/phone` page); the last four digits are enough.
+The number must be registered in talk-to-genie phone (`auth.py owner-add`, or the `/phone/options` page); the last four digits are enough.
 It rings for 30 s, talks for 5 minutes at most, and hangs up after 15 s without a word. kat charges for outgoing calls.
 
 Each call gets a folder in `~/.local/share/auto-call-assistant/` (`AUTO_CALL_DIR`), readable only by you:

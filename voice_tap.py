@@ -12,7 +12,7 @@ def find(env):
 
 
 def live_on():
-    """talk-to-genie live 가 켜져 있는가. 그때는 라이브 모델이 듣고 있으니 Claude 의 녹음을 켜지 않는다 (같은 말이 두 번 들어간다)."""
+    """talk-to-genie live 가 켜져 있는가. /live 페이지가 알려 준다."""
     try: os.kill(int((Path(__file__).parent / "examples/live/live.pid").read_text()), 0); return True
     except (OSError, ValueError): return False
 
@@ -23,7 +23,6 @@ async def voice_tap(exe, target, log=logging.getLogger("voice-tap"), alive=lambd
     입력칸에 친 글이 있으면 누르지 않고 비워질 때까지 기다린다 (누르면 그 글이 보내진다)."""
     if not exe or not target:
         return
-    if live_on(): log.info("voice-tap: talk-to-genie live 가 켜져 있어 녹음을 켜지 않음"); return
     async def run(*args):
         p = await asyncio.create_subprocess_exec(exe, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
         out, _ = await p.communicate()
@@ -35,7 +34,7 @@ async def voice_tap(exe, target, log=logging.getLogger("voice-tap"), alive=lambd
             rc, plan = await run("--dry-run", target)
             if rc == 0 and "할 일: stop" in plan:
                 if not pressed and CHIME.exists():
-                    await (await asyncio.create_subprocess_exec("paplay", str(CHIME))).wait()
+                    await (await asyncio.create_subprocess_exec("paplay", "-d", "walkie_speaker", str(CHIME))).wait()
                 log.info("voice-tap: %s", "녹음 켜짐 확인" if pressed else "이미 녹음 중, 시작 소리만 냄"); return
             if rc == 0 and "할 일: start" in plan and "화면 못 알아봄" not in plan:
                 if pressed >= 3: break
@@ -52,7 +51,7 @@ async def voice_tap(exe, target, log=logging.getLogger("voice-tap"), alive=lambd
 
 
 def on_webrtc(exe, target, log, pcs):
-    """aiohttp 미들웨어: 브라우저가 마이크까지 연결했을 때 voice_tap 을 부른다 (듣기만 하면 부르지 않는다). pcs: 지금 있는 연결들."""
+    """aiohttp 미들웨어: 브라우저가 마이크까지 연결했을 때 voice_tap 을 부른다 (듣기만 하거나 /live 면 부르지 않는다). pcs: 지금 있는 연결들."""
     from aiohttp import web
     alive = lambda: any(pc.connectionState == "connected" for pc in pcs)
     tasks = set()
@@ -67,7 +66,7 @@ def on_webrtc(exe, target, log, pcs):
     @web.middleware
     async def middleware(request, handler):
         resp = await handler(request)
-        if exe and target and request.method == "POST" and request.path == "/offer" and resp.status == 200:
+        if exe and target and request.method == "POST" and request.path == "/offer" and request.query.get("to") != "live" and resp.status == 200:
             try: mic = (await request.json()).get("mic")
             except Exception: mic = False
             if mic:

@@ -2,8 +2,8 @@
 # requires-python = ">=3.12,<3.14"
 # dependencies = ["aiortc>=1.17", "aiohttp>=3.9"]
 # ///
-"""talk-to-genie: 리눅스 가상 스피커(rtc_speaker)의 소리를 WebRTC 로 브라우저에 보내고,
-브라우저 마이크 소리를 받아 가상 마이크(rtc_mic)로 넣는다.
+"""talk-to-genie: 리눅스 가상 스피커(walkie_speaker)의 소리를 WebRTC 로 브라우저에 보내고,
+브라우저 마이크 소리를 받아 가상 마이크(walkie_mic)로 넣는다.
 
 브라우저에서 http://<이 컴퓨터>:8790 (마이크까지는 https://<이 컴퓨터>:8791) 을 열고 ▶ / 🎙 를 누른다. 앱 설치 없음.
 실행: talk-to-genie server   (가상 스피커가 없으면 만들고 이 서버를 띄운다)
@@ -15,9 +15,12 @@ from aiortc.contrib.media import MediaRelay
 import av
 
 PORT = int(os.environ.get("GENIE_PORT", "8790"))
-SOURCE = os.environ.get("GENIE_SOURCE", "rtc_speaker.monitor")
+SOURCE = os.environ.get("GENIE_SOURCE", "walkie_speaker.monitor")
 HTTPS_PORT = int(os.environ.get("GENIE_HTTPS_PORT", "8791"))
-MIC_SINK = os.environ.get("GENIE_MIC_SINK", "rtc_mic_sink")     # 브라우저 마이크 소리를 여기에 재생 → "RTC-Mic" 입력으로 보인다
+MIC_SINK = os.environ.get("GENIE_MIC_SINK", "walkie_mic_sink")     # 브라우저 마이크 소리를 여기에 재생 → "Walkie Mic" 입력으로 보인다
+# 실시간 대화(/live)는 다른 장치를 쓴다: 라이브 모델의 말과 사용자의 말이 Claude 음성 입력, 답 읽어 주기와 섞이지 않게
+LIVE_SOURCE = os.environ.get("GENIE_LIVE_SOURCE", "live_speaker.monitor")
+LIVE_MIC_SINK = os.environ.get("GENIE_LIVE_MIC_SINK", "live_mic")
 CERTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "certs")
 RATE, CH, SAMPLES = 48000, 2, 960            # 20ms 씩
 BYTES = SAMPLES * CH * 2
@@ -28,14 +31,15 @@ class ParecTrack(MediaStreamTrack):
     """parec 로 PipeWire 모니터를 실시간으로 읽어 20ms 오디오 프레임을 낸다."""
     kind = "audio"
 
-    def __init__(self):
+    def __init__(self, source=SOURCE):
         super().__init__()
+        self.source = source
         self.proc = None
         self.pts = 0
 
     async def _start(self):
         self.proc = await asyncio.create_subprocess_exec(
-            "parec", "-d", SOURCE, "--format=s16le", f"--rate={RATE}", f"--channels={CH}",
+            "parec", "-d", self.source, "--format=s16le", f"--rate={RATE}", f"--channels={CH}",
             "--latency-msec=20", "--raw", stdout=asyncio.subprocess.PIPE)
 
     async def recv(self):
@@ -56,13 +60,13 @@ class ParecTrack(MediaStreamTrack):
             self.proc.kill()
 
 
-async def pipe_mic(track, peer):
-    """브라우저에서 온 마이크 트랙을 48kHz 모노 s16 으로 바꿔 pacat 으로 rtc_mic_sink 싱크에 재생한다."""
+async def pipe_mic(track, peer, sink=MIC_SINK):
+    """브라우저에서 온 마이크 트랙을 48kHz 모노 s16 으로 바꿔 pacat 으로 sink 에 재생한다."""
     proc = await asyncio.create_subprocess_exec(
-        "pacat", "--playback", "-d", MIC_SINK, "--format=s16le", f"--rate={RATE}", "--channels=1",
-        "--latency-msec=40", "--raw", stdin=asyncio.subprocess.PIPE)
+        "pacat", "--playback", "-d", sink, "--format=s16le", f"--rate={RATE}", "--channels=1",
+        "--latency-msec=40", "--client-name=genie-web", "--raw", stdin=asyncio.subprocess.PIPE)
     rs = av.AudioResampler(format="s16", layout="mono", rate=RATE)
-    log.info("mic from %s: start", peer)
+    log.info("mic from %s: start -> %s", peer, sink)
     try:
         while True:
             frame = await track.recv()
@@ -77,7 +81,7 @@ async def pipe_mic(track, peer):
 
 
 relay = MediaRelay()
-source_track = None
+source_tracks = {}      # 장치마다 하나. 여러 브라우저가 나눠 듣는다
 pcs = set()
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -99,9 +103,9 @@ html,body{margin:0;height:100%;background:#111;color:#eee;font-family:-apple-sys
 #h a{color:#8ab4f8}
 </style></head>
 <body><div id="t"><div id="c"><canvas id="m"></canvas><span id="e">🎧</span></div><div id="s">Tap to connect</div>
-<div id="i">On Linux this shows up as the output device <b>RTC-Speaker</b> and the input device <b>RTC-Mic</b>.<br>
-<code>talk-to-genie all</code> makes RTC-Speaker and RTC-Mic the default output and input, so all Linux audio and the microphone go through this page.<br>
-<code>talk-to-genie local</code> switches the defaults back to the original speaker and microphone.</div></div><div id="h"></div>
+<div id="i">On Linux this shows up as the output device <b>Walkie Speaker</b> and the input device <b>Walkie Mic</b>.<br>
+<code>/talk-to-genie all</code> makes Walkie Speaker and Walkie Mic the default output and input, so all Linux audio and the microphone go through this page.<br>
+<code>/talk-to-genie local</code> switches the defaults back to the original speaker and microphone.</div></div><div id="h"></div>
 <audio id="a" autoplay playsinline></audio>
 <script>
 // 버튼 하나: 누르면 듣기 + (https 면) 마이크를 한 연결로 켠다. 다시 누르면 끈다. 화면 어디를 눌러도 된다.
@@ -195,8 +199,8 @@ async def ca(request):
 
 
 async def offer(request):
-    global source_track
     params = await request.json()
+    source, sink = (LIVE_SOURCE, LIVE_MIC_SINK) if request.query.get("to") == "live" else (SOURCE, MIC_SINK)
     pc = RTCPeerConnection(RTCConfiguration(iceServers=[]))
     pcs.add(pc)
 
@@ -211,19 +215,19 @@ async def offer(request):
         @pc.on("track")
         def on_track(track):
             if track.kind == "audio":
-                asyncio.ensure_future(pipe_mic(track, request.remote))
-    if source_track is None or source_track.readyState == "ended":
-        source_track = ParecTrack()
+                asyncio.ensure_future(pipe_mic(track, request.remote, sink))
+    if source not in source_tracks or source_tracks[source].readyState == "ended":
+        source_tracks[source] = ParecTrack(source)
     await pc.setRemoteDescription(RTCSessionDescription(sdp=params["sdp"], type=params["type"]))
-    pc.addTrack(relay.subscribe(source_track))   # 브라우저가 연 오디오 자리(sendrecv 또는 recvonly)에 듣기 트랙을 붙인다
+    pc.addTrack(relay.subscribe(source_tracks[source]))   # 브라우저가 연 오디오 자리(sendrecv 또는 recvonly)에 듣기 트랙을 붙인다
     await pc.setLocalDescription(await pc.createAnswer())
     return web.json_response({"sdp": pc.localDescription.sdp, "type": pc.localDescription.type})
 
 
 async def on_shutdown(app):
     await asyncio.gather(*[pc.close() for pc in pcs])
-    if source_track:
-        source_track.stop()
+    for t in source_tracks.values():
+        t.stop()
 
 
 def make_app(page=PAGE):

@@ -4,10 +4,18 @@
 #   off: touch ~/.claude/tts-off   ·   speak but don't restart recording: touch ~/.claude/tts-no-autotap
 #   voice: EDGE_VOICE (edge-tts voice name)   ·   log: ~/.cache/claude-tts-simple.log
 [ -n "$CLAUDE_TTS_CHILD" ] && exit 0                  # the summary's own claude -p must not run this again
-[ -f ~/.claude/tts-off ] && exit 0
+# is a browser (/term, /) or a call connected to Walkie Mic? Then speak on Walkie Speaker
+walkie_on(){ local s; s=$(pactl list short sinks 2>/dev/null | awk '$2 == "walkie_mic_sink" {print $1}'); [ -n "$s" ] && pactl list short sink-inputs | awk -v s="$s" '$2 == s {f = 1} END {exit !f}'; }
+# is it switched off? A file made by talk-to-genie live (genie-live) does not count while /term is connected
+off(){ [ -f "$1" ] && ! { grep -qsx genie-live "$1" && walkie_on; }; }
+# the last thing the user said. The answer to a [Call …] job is told by the live model, not here
+last_prompt(){ jq -rn 'last(inputs | if .type == "user" then .message.content elif .attachment.type? == "queued_command" then .attachment.prompt else empty end
+    | if type == "array" then (map(select(.type == "text").text) | join(" ")) else . end | strings | select(. != "" and (startswith("<task-notification>") | not))) // ""' "$1" 2>/dev/null; }
+off ~/.claude/tts-off && exit 0
 DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-LAST=$(jq -r '.last_assistant_message // empty')
+EVENT=$(cat); LAST=$(jq -r '.last_assistant_message // empty' <<< "$EVENT"); TRANSCRIPT=$(jq -r '.transcript_path // empty' <<< "$EVENT")
 [ -z "$LAST" ] && exit 0
+[ -f "$TRANSCRIPT" ] && [[ "$(last_prompt "$TRANSCRIPT")" == "[Call "* ]] && exit 0
 umask 077; mkdir -p ~/.cache   # the log holds answer text: keep it private, not in /tmp
 LOG=~/.cache/claude-tts-simple.log; CUR=~/.cache/claude-tts-simple.pid
 
@@ -23,11 +31,11 @@ $LAST" 2>>"$LOG")
   echo "$(date) $SPEECH" >> "$LOG"
   # a newer answer replaces the one being read
   [ -f "$CUR" ] && kill -- "-$(cat "$CUR")" 2>/dev/null
-  setsid bash -c 'uv run -q --script "$1" "$2" | mpv --no-video --really-quiet --cache=no -' _ "$DIR/edge_speak.py" "$SPEECH" &
+  setsid bash -c 'uv run -q --script "$1" "$2" | mpv --no-video --really-quiet --cache=no ${3:+"$3"} -' _ "$DIR/edge_speak.py" "$SPEECH" "$(walkie_on && echo --audio-device=pulse/walkie_speaker)" &
   echo $! > "$CUR"; wait $!
   [ "$(cat "$CUR" 2>/dev/null)" = "$!" ] || exit 0  # cut off by a newer answer: don't start recording
   rm -f "$CUR"
-  [ -f ~/.claude/tts-no-autotap ] && exit 0
+  off ~/.claude/tts-no-autotap && exit 0
   [ -n "$TMUX_PANE" ] || exit 0
   jq -e '.voice.enabled == true and .voice.mode == "tap"' ~/.claude/settings.json >/dev/null 2>&1 || exit 0
   "$DIR/claude-voice-tap" on "$TMUX_PANE" >>"$LOG" 2>&1

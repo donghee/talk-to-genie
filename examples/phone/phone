@@ -6,6 +6,7 @@
 #     --read-only    터미널 보기 전용     --claude  가상 장치 대신 전화 전용 Claude(읽기·검색만)가 받는다
 #     --no-register  kat 번호는 건드리지 않는다(시험용)
 #   talk-to-genie phone call 전화번호        070 번호로 전화를 건다 (허용한 번호로만, 통화료가 나온다)
+#   talk-to-genie phone mode [walkie|live]   전화를 워키토키(터미널의 Claude)로 할지 라이브(라이브 모델)로 할지. 다음 통화부터
 #   talk-to-genie phone stop               전화를 끄고 원래 talk-to-genie 서버로 되돌린다
 #   talk-to-genie phone status
 E=$(cd "$(dirname "$(readlink -f "$0")")" && pwd); D=$(cd "$E/../.." && pwd); RTC=$D/talk-to-genie
@@ -34,13 +35,14 @@ case "$1" in
     for _ in $(seq 150); do [ -f "$READY" ] && break; phone_running || break; sleep 1; done
     "$E/phone" status; echo "터미널: tmux $T ($LABEL)"
     [ -f "$READY" ] || { echo "전화 시작 실패:"; tail -5 "$LOG"; exit 1; } ;;
+  mode) python3 "$E/auth.py" mode ${2:+"$2"} ;;
   call) shift; exec python3 "$E/call.py" "$@" ;;
   off) phone_off ;;      # 전화만 끄고 서버는 건드리지 않는다. talk-to-genie stop 이 부른다
   stop) phone_off; server_off; "$RTC" server; echo "전화 꺼짐. 원래 talk-to-genie 페이지로 돌아왔어요" ;;
   status|"")
     IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1); exit}}')
-    echo "페이지: $(page_on && echo "켜짐 http://$IP:${GENIE_PORT:-8790}" || echo 꺼짐) · 전화: $(phone_running && { [ -f "$READY" ] && echo "받는 중" || echo "준비 중"; } || echo 꺼짐)"
-    [ "$(pactl get-default-sink)" = rtc_speaker ] && [ "$(pactl get-default-source)" = rtc_mic ] \
-      || echo "참고: 기본 출력·입력이 RTC 가 아니에요. Claude 음성과 이으려면 talk-to-genie all" ;;
-  *) sed -n '2,11p' "$0"; exit 1 ;;
+    echo "페이지: $(page_on && echo "켜짐 https://$IP:${GENIE_HTTPS_PORT:-8791}" || echo 꺼짐) · 전화: $(phone_running && { [ -f "$READY" ] && echo "받는 중" || echo "준비 중"; } || echo 꺼짐)"
+    [ "$(pactl get-default-sink)" = walkie_speaker ] && [ "$(pactl get-default-source)" = walkie_mic ] \
+      || echo "참고: 기본 출력·입력이 워키 장치가 아니에요. Claude 음성과 이으려면 talk-to-genie all" ;;
+  *) sed -n '2,12p' "$0"; exit 1 ;;
 esac

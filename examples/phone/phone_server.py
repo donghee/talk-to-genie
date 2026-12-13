@@ -21,8 +21,10 @@ TARGET = os.environ.get("GENIE_PHONE_TARGET", "")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import voice_tap     # / 와 /term 도 같이 쓰는 파일
 VOICE_TAP = voice_tap.find("GENIE_PHONE_VOICE_TAP")
-BRIDGE_SOURCE = os.environ.get("GENIE_PHONE_BRIDGE_SOURCE", "rtc_speaker.monitor")   # 이 소리를 전화로 보낸다
-BRIDGE_SINK = os.environ.get("GENIE_PHONE_BRIDGE_SINK", "rtc_mic_sink")              # 전화 소리를 여기에 튼다 → RTC-Mic
+BRIDGE_SOURCE = os.environ.get("GENIE_PHONE_BRIDGE_SOURCE", "walkie_speaker.monitor")   # 이 소리를 전화로 보낸다
+BRIDGE_SINK = os.environ.get("GENIE_PHONE_BRIDGE_SINK", "walkie_mic_sink")              # 전화 소리를 여기에 튼다 → Walkie Mic
+# 워키토키(기본)는 /term 과 같은 장치: Claude 음성 입력이 듣고, 읽어 주기 훅이 답한다. 라이브는 /live 와 같은 장치: 라이브 모델이 듣고 답한다 (auth.call_mode)
+LIVE_SOURCE, LIVE_SINK = "live_speaker.monitor", "live_mic"
 KAT_IP = "34.64.147.48"          # docs: 네트워크 (IP 허용목록) Stream 출발지
 # 다른 컴퓨터의 nginx 가 붙을 수 있게 모든 주소에 연다. 시험 모드는 IP 확인이 느슨해서 이 컴퓨터에만 연다
 BIND = os.environ.get("GENIE_PHONE_BIND") or ("127.0.0.1" if os.environ.get("GENIE_PHONE_LOCAL_TEST") == "1" else "0.0.0.0")
@@ -226,7 +228,7 @@ async def sentences(chunks):
 
 # ── 브리지 (talk-to-genie) ───────────────────────────────────
 class Bridge:
-    """전화 소리를 BRIDGE_SINK 에 틀고, BRIDGE_SOURCE 의 소리를 20ms μ-law 조각으로 낸다."""
+    """전화 소리를 self.sink 에 틀고, self.source 의 소리를 20ms μ-law 조각으로 낸다."""
     FRAME = 160
     # 장치가 사라져도 다른 장치(진짜 마이크 등)로 옮겨 붙지 않게 한다
     ARGS = ["--format=ulaw", "--rate=8000", "--channels=1", "--raw", "--client-name=genie-phone",
@@ -234,9 +236,14 @@ class Bridge:
 
     def __init__(self):
         self.play = self.rec = self.pipe = None
+        fixed = any(os.environ.get("GENIE_PHONE_BRIDGE_" + k) for k in ("SOURCE", "SINK"))      # 장치를 직접 정했으면 그대로
+        want = auth.call_mode() == "live" and not fixed
+        self.live = want and voice_tap.live_on()
+        if want and not self.live: log.warning("라이브가 꺼져 있어 워키토키로 잇는다")
+        self.source, self.sink = (LIVE_SOURCE, LIVE_SINK) if self.live else (BRIDGE_SOURCE, BRIDGE_SINK)
 
     async def start(self):
-        for kind, name in (("sinks", BRIDGE_SINK), ("sources", BRIDGE_SOURCE)):
+        for kind, name in (("sinks", self.sink), ("sources", self.source)):
             # 없는 장치를 주면 기본 장치로 붙을 수 있어서 먼저 확인한다
             p = await asyncio.create_subprocess_exec("pactl", "list", "short", kind, stdout=asyncio.subprocess.PIPE)
             out, _ = await p.communicate()
@@ -248,7 +255,7 @@ class Bridge:
             fcntl.fcntl(self.pipe, fcntl.F_SETPIPE_SZ, 4096)
             os.set_blocking(self.pipe, False)
             self.play = await asyncio.create_subprocess_exec(
-                "pacat", "--playback", "-d", BRIDGE_SINK, *self.ARGS, "--latency-msec=40", stdin=r)
+                "pacat", "--playback", "-d", self.sink, *self.ARGS, "--latency-msec=40", stdin=r)
         finally:
             os.close(r)
 
@@ -265,7 +272,7 @@ class Bridge:
 
     async def frames(self):
         self.rec = await asyncio.create_subprocess_exec(
-            "parec", "-d", BRIDGE_SOURCE, *self.ARGS, "--latency-msec=20", stdout=asyncio.subprocess.PIPE)
+            "parec", "-d", self.source, *self.ARGS, "--latency-msec=20", stdout=asyncio.subprocess.PIPE)
         q = asyncio.Queue(10)            # 보내기가 200ms 넘게 밀리면 오래된 소리부터 버린다
         async def read():
             while True:
@@ -410,8 +417,8 @@ class Call:
             except TimeoutError:
                 log.warning("안내 재생 끝 신호(mark)가 안 왔다")
             await self.send(event="clear")
-            log.info("브리지 연결: %s → 전화 → %s", BRIDGE_SOURCE, BRIDGE_SINK)
-            self.tap = asyncio.create_task(voice_tap.voice_tap(VOICE_TAP, TARGET, log))
+            log.info("브리지 연결: %s → 전화 → %s", self.bridge.source, self.bridge.sink)
+            if not self.bridge.live: self.tap = asyncio.create_task(voice_tap.voice_tap(VOICE_TAP, TARGET, log))
             async for frame in self.bridge.frames():
                 await self.send(event="media", media={"payload": base64.b64encode(frame).decode()})
             raise RuntimeError("스피커 소리 읽기가 끝났다")

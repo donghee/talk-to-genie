@@ -23,7 +23,7 @@ async def main():
     async def call(): await asyncio.wait_for(L.talk(), 20)      # 이어졌다가 바로 끊긴다 (someone 이 늘 아니라고 한다)
     n = await job(); res["첫 일에 붙는다"] = n.startswith(" (Live call:") and "pickle and auto-login" in n and "Agents:" not in n and "\n" not in n
     res["다음 일에는 안 붙는다"] = not await job() and not await job()
-    res["다음 일마다 짧은 말이 붙는다"] = briefs == [False, True, True] and typed[-1].endswith(" (Live call: short spoken answer in the same language. Show evidence of changes here.)")
+    res["다음 일마다 짧은 말이 붙는다"] = briefs == [False, True, True] and typed[-1].endswith(" (Live call: short spoken answer in the same language. Show evidence of changes here in the terminal (Claude Code or Pi).)")
     sid = "b"; res["창의 하네스가 새 대화면 다시 한 번"] = bool(await job()) and not await job()
     L.handle, L.ended = "h", time.monotonic(); await call(); res["금방 다시 이어지면 안 붙는다"] = not await job()
     L.handle, L.ended = "h", time.monotonic() - live.RESUME_SEC - 1; await call(); res["새 통화면 다시 한 번"] = bool(await job()) and not await job()

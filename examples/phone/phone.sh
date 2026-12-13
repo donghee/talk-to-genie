@@ -20,7 +20,7 @@ if [ "$MODE" = claude ]; then
   [ -n "${OPENAI_API_KEY:-}" ] || die "OPENAI_API_KEY 가 없어요 (받아쓰기에 씁니다)"
   [ -f ~/.claude/skills/pickle/SKILL.md ] || die "pickle 스킬이 없어요"
 else
-  SRC=${GENIE_PHONE_BRIDGE_SOURCE:-rtc_speaker.monitor}; SNK=${GENIE_PHONE_BRIDGE_SINK:-rtc_mic_sink}
+  SRC=${GENIE_PHONE_BRIDGE_SOURCE:-walkie_speaker.monitor}; SNK=${GENIE_PHONE_BRIDGE_SINK:-walkie_mic_sink}
   pactl list short sources | cut -f2 | grep -Fqx -- "$SRC" || die "$SRC 가 없어요. 먼저 talk-to-genie server 를 실행하세요"
   pactl list short sinks | cut -f2 | grep -Fqx -- "$SNK" || die "$SNK 가 없어요. 먼저 talk-to-genie server 를 실행하세요"
 fi

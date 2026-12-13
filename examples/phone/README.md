@@ -5,9 +5,9 @@ It is [talk-to-genie term](../term) with the WebRTC microphone/speaker button re
 Korean 070 number from [kat (한국AI통신)](https://koreaaitel.com).
 
 ```
-phone call ──▶ kat ──▶ nginx (wss) ──▶ phone_server.py ──▶ rtc_mic_sink ──▶ RTC-Mic ──▶ Claude Code voice
+phone call ──▶ kat ──▶ nginx (wss) ──▶ phone_server.py ──▶ walkie_mic_sink ──▶ Walkie Mic ──▶ Claude Code voice
      ▲                                             │
-     └─────────────────────────────────────────────┴──────◀── RTC-Speaker ◀── TTS and other Linux sound
+     └─────────────────────────────────────────────┴──────◀── Walkie Speaker ◀── TTS and other Linux sound
 
 browser (same network) ──▶ page: call link (tel:070…) + tmux terminal (/tty/, same code as talk-to-genie term)
 ```
@@ -23,7 +23,7 @@ browser (same network) ──▶ page: call link (tel:070…) + tmux terminal (/
 
 ```bash
 ./phone setup     # once: public nginx address, your mobile number, kat account ID / API key / 070 number
-talk-to-genie all               # Claude Code's voice input and TTS use RTC-Mic / RTC-Speaker (undo: talk-to-genie local)
+talk-to-genie all               # Claude Code's voice input and TTS use Walkie Mic / Walkie Speaker (undo: talk-to-genie local)
 ./phone start     # run it in the Claude Code tmux pane; or pass a tmux target
 ./phone call 01012345678   # call out from the 070 number (allowed numbers only)
 ./phone status
@@ -31,7 +31,7 @@ talk-to-genie all               # Claude Code's voice input and TTS use RTC-Mic 
 ```
 
 1. Open `http://<linux-ip>:8790` on the phone. The circle is green when calls are answered; tap it to call.
-2. After "소리를 연결할게요" the call is RTC-Mic and RTC-Speaker. `claude-voice-tap` then starts Claude's voice input in
+2. After "소리를 연결할게요" the call is Walkie Mic and Walkie Speaker. `claude-voice-tap` then starts Claude's voice input in
    the pane, under the same condition as talk-to-genie term (only if it would *start* recording).
 
 `start` replaces the page that talk-to-genie or talk-to-genie term was serving on :8790/:8791, and points the 070 number at your nginx address.
@@ -41,7 +41,7 @@ Options: `--read-only` (terminal is view only, no voice tap), `--no-register` (d
 ### Calling out
 
 `call` rings one of the allowed numbers (`python3 auth.py owners`) from the 070 number; when it is answered, the call is the same as an
-incoming one: RTC-Mic, RTC-Speaker and the voice tap. It needs a running `start`, gives up after 30 s of ringing, and costs kat's
+incoming one: Walkie Mic, Walkie Speaker and the voice tap. It needs a running `start`, gives up after 30 s of ringing, and costs kat's
 outgoing rate. The API key needs permission to make calls.
 
 The person who answers talks to this machine, not to whoever is at the browser, so only allowed numbers can be called.
@@ -108,7 +108,7 @@ Environment variables, all starting with `GENIE_PHONE_`:
 | `PORT` / `BIND` | `8792` / `0.0.0.0` | relay port and address |
 | `PROXY` | (any) | nginx IPs allowed to connect to the relay |
 | `URL` | from setup | public `wss://…/stream` address |
-| `BRIDGE_SOURCE` / `BRIDGE_SINK` | `rtc_speaker.monitor` / `rtc_mic_sink` | devices connected to the call |
+| `BRIDGE_SOURCE` / `BRIDGE_SINK` | `walkie_speaker.monitor` / `walkie_mic_sink` | devices connected to the call in walkie-talkie mode, the same as `/term`. `phone mode live` (or `/phone/options`) connects the next calls to talk-to-genie live instead, unless you set one of these |
 | `VOICE_TAP` | `claude-voice-tap` on PATH | another script, or `0` for off |
 | `VOICE` | `ko-KR-SunHiNeural` | edge-tts voice of the announcements |
 | `MODEL`, `WORKDIR` | `sonnet`, home | `--claude` mode only |
@@ -139,9 +139,9 @@ talk to Claude on this machine and hear its sound. Turn it off with `any off` (a
   a random value that works once.
 - **The caller ID is the only check on who is calling.** There is no code to enter, and caller IDs can be forged: someone
   who knows both numbers may get through. Keep the 070 number private and run `stop` when you don't need it.
-- **The caller can do whatever the app listening to RTC-Mic can do.** If that is Claude Code with broad
+- **The caller can do whatever the app listening to Walkie Mic can do.** If that is Claude Code with broad
   permissions, so is the call. The read-only limits apply only to `--claude`.
-- **Everything played on RTC-Speaker goes to the call** and through kat, including notifications and music.
+- **Everything played on Walkie Speaker goes to the call** and through kat, including notifications and music.
 - **Page**: anyone on the network who opens it sees the number and the terminal, and can type into it without
   `--read-only`. nginx must pass only `/stream`, never the page or the terminal.
 - The announcements' text goes to Microsoft (edge-tts). With `--claude`, call audio goes to OpenAI and the

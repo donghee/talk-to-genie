@@ -79,7 +79,7 @@ tmux 의 떠 있는 칸에 보여 준다. 네 개가 모양이 같다: `X 무엇
 
 | 어디 | 모델 | 도구 | 스킬, MCP |
 |---|---|---|---|
-| `live` 의 지니 | Gemini Live | `ask_claude`, `ask_quick`, `read_terminal`, `press_key`, `call_phone` | 없음 |
+| `live` 의 지니 | Gemini Live | `ask_claude`, `ask_quick`, `list_jobs`, `cancel_job`, `read_terminal`, `press_key`, `call_phone` | 없음 |
 | `live` 의 tmux 창 | 그 창의 Claude Code 나 Pi | 가진 것 전부 | `pickle`, `auto-login` 과 하네스에 설정된 것 |
 | `parallel-assistant` 의 Pi | DeepSeek Flash → 어려우면 V4 Pro | `web_search`, `web_fetch`, `--dir` 면 `read`, `grep`, `find`, `ls` 도 | 끔 |
 | 〃 Claude Code | Haiku → 어려우면 Opus | `WebSearch`, `WebFetch`, `--dir` 면 `Read`, `Grep`, `Glob` 도 | 끔 |

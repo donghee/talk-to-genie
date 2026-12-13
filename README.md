@@ -7,8 +7,8 @@ an ordinary phone call, or a live voice model that talks with you while the agen
 All of these share one base, `talk-to-genie` itself: it turns a web browser into a **speaker and microphone for Linux** over WebRTC.
 No app to install: open a page in Safari/Chrome on the same network and tap once. It works without an agent too, for any Linux program.
 
-- Linux sees an output device **RTC-Speaker** and an input device **RTC-Mic** (PipeWire / PulseAudio virtual devices).
-- Audio sent to RTC-Speaker plays in the browser; the browser's microphone comes out of RTC-Mic.
+- Linux sees an output device **Walkie Speaker** and an input device **Walkie Mic** (PipeWire / PulseAudio virtual devices).
+- Audio sent to Walkie Speaker plays in the browser; the browser's microphone comes out of Walkie Mic.
 - Low latency on a local network (WebRTC/Opus), one tap to connect both directions.
 
 ## Examples
@@ -34,14 +34,14 @@ For a Pi started in another folder, add it with `--append-system-prompt` or an e
 
 ```bash
 ./talk-to-genie start    # turn on everything: the server, /term, phone and live (run it in the tmux pane of Claude Code or Pi)
-./talk-to-genie server   # audio only: create RTC-Speaker / RTC-Mic and start the server (:8790 http, :8791 https)
-./talk-to-genie all      # make RTC-Speaker / RTC-Mic the default output / input
+./talk-to-genie server   # audio only: create Walkie Speaker / Walkie Mic and start the server (:8790 http, :8791 https)
+./talk-to-genie all      # make Walkie Speaker / Walkie Mic the default output / input
 ./talk-to-genie local    # switch defaults back to the original devices
 ./talk-to-genie term     # /term: the page with a tmux terminal; / stays the plain page (stop: ./talk-to-genie term stop)
 ./talk-to-genie phone    # answer a 070 number and serve /phone (stop: ./talk-to-genie phone stop)
 ./talk-to-genie phone call <number>   # call an allowed number from the 070 number
 ./talk-to-genie live     # /live: talk with Gemini Live, Claude Code or Pi does the work (stop: ./talk-to-genie live stop)
-./talk-to-genie test     # play a 2 s test tone on RTC-Speaker
+./talk-to-genie test     # play a 2 s test tone on Walkie Speaker
 ./talk-to-genie status
 ./talk-to-genie stop     # stop everything (live, phone, the server with /term) and remove the virtual devices
 ```
@@ -50,8 +50,8 @@ Open `http://<linux-ip>:8790` in a browser and tap the circle to listen.
 
 ### Default devices: `all` and `local`
 
-- `talk-to-genie all` makes **RTC-Speaker** the default output and **RTC-Mic** the default input, so every app (and new audio streams) uses the browser.
-  The previous defaults are saved in `prev-default-sink` / `prev-default-source` next to the script. Running `all` again keeps the original devices; it never saves RTC itself.
+- `talk-to-genie all` makes **Walkie Speaker** the default output and **Walkie Mic** the default input, so every app (and new audio streams) uses the browser.
+  The previous defaults are saved in `prev-default-sink` / `prev-default-source` next to the script. Running `all` again keeps the original devices; it never saves the walkie devices themselves.
 - `talk-to-genie local` restores the saved output and input and deletes the saved files. `talk-to-genie stop` does the same before removing the virtual devices.
 - PipeWire (WirePlumber) applies a default-device change a moment later, so the script waits (up to 2 s) until the new default is actually visible before reporting.
 - Streams that are already playing stay on their current device; only new streams follow the default.
@@ -59,20 +59,24 @@ Open `http://<linux-ip>:8790` in a browser and tap the circle to listen.
 
 ### Virtual devices
 
-`talk-to-genie server` (which `start`, `term`, `phone` and `live` use too) creates three PipeWire/PulseAudio devices with `pactl load-module`:
+`talk-to-genie server` (which `start`, `term`, `phone` and `live` use too) creates five PipeWire/PulseAudio devices with `pactl load-module`:
 
 | Name | Kind | Shown as | Role |
 |---|---|---|---|
-| `rtc_speaker` | null sink | RTC-Speaker | Output. Its monitor is streamed to the browser. |
-| `rtc_mic_sink` | null sink | RTC-Mic-Sink | The browser's microphone is played into it. |
-| `rtc_mic` | remap source of `rtc_mic_sink.monitor` | RTC-Mic | Input that apps record from. |
+| `walkie_speaker` | null sink | Walkie Speaker | Output. Its monitor is streamed to the browser. |
+| `walkie_mic_sink` | null sink | Walkie Mic Sink | The browser's microphone is played into it. |
+| `walkie_mic` | remap source of `walkie_mic_sink.monitor` | Walkie Mic | Input that apps record from. |
+| `live_speaker` | null sink | Live Speaker | What the live model says. Only `/live` plays it. |
+| `live_mic` | null sink | Live Mic | What you say there. Only the live model listens to its monitor. |
+
+`/` and `/term` use the first three, `/live` the last two, phone calls the ones chosen on `/phone/options` (walkie-talkie by default), so a live conversation and Claude Code's voice input don't hear each other.
 
 - They are not persistent: after a reboot or a PipeWire restart, run `talk-to-genie start` again (and `talk-to-genie all` if you want them as defaults).
-- `talk-to-genie stop` restores the saved defaults and unloads the three modules.
+- `talk-to-genie stop` restores the saved defaults and unloads the modules.
 - To remove them by hand:
 
   ```bash
-  pactl list modules short | grep -E 'rtc_speaker|rtc_mic'   # module ids
+  pactl list modules short | grep -E '(walkie|live)_(speaker|mic)'   # module ids
   pactl unload-module <id>                                     # repeat for each
   ```
 

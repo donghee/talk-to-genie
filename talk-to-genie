@@ -1,35 +1,39 @@
 #!/bin/bash
-# talk-to-genie: 리눅스 소리 ↔ 브라우저(WebRTC). 가상 스피커 "RTC-Speaker" + 가상 마이크 "RTC-Mic" + 서버(server.py)
+# talk-to-genie: 리눅스 소리 ↔ 브라우저(WebRTC). 가상 스피커 "Walkie Speaker" + 가상 마이크 "Walkie Mic" + 서버(server.py)
 #   talk-to-genie start [tmux 대상]   모두 켠다: 서버, /term, 전화, live. 일은 이 tmux 창(또는 대상)의 Claude Code 나 Pi 가 한다
 #   talk-to-genie server    가상 스피커를 만들고 서버만 띄운다 (소리만, / 페이지) → 브라우저에서 주소 열기
 #   talk-to-genie stop      모두 끈다: live, 전화, 서버(/term 포함). 가상 스피커도 지운다 (기본 출력도 원래대로)
 #   talk-to-genie status
-#   talk-to-genie all       모든 소리를 브라우저로 (기본 출력을 RTC-Speaker 로, 기본 입력을 RTC-Mic 로)
+#   talk-to-genie all       모든 소리를 브라우저로 (기본 출력을 Walkie Speaker로, 기본 입력을 Walkie Mic로)
 #   talk-to-genie local     원래 스피커·마이크로 되돌림
 #   talk-to-genie term      /term 에 터미널 페이지를 켠다. 전화가 켜져 있으면 그대로 둔다
 #   talk-to-genie phone     070 전화 서비스와 /phone 페이지를 켠다
 #   talk-to-genie phone call 전화번호   070 번호로 전화를 건다 (허용한 번호로만, 통화료가 나온다)
 #                       둘 다 / 는 원래 페이지, /term 과 /phone 이 함께 열린다. 끄기: talk-to-genie term|phone stop
 #   talk-to-genie live      라이브 모델이 대화하고 일은 이 tmux 창의 Claude Code 나 Pi 에게 맡긴다 (실험). 전화도 함께 켠다. 끄기: talk-to-genie live stop
-#   talk-to-genie test      시험음 2초를 RTC-Speaker 로 재생
+#   talk-to-genie test      시험음 2초를 Walkie Speaker로 재생
 #   talk-to-genie cert      https(마이크)용 인증서를 만든다: 이 컴퓨터 이름·IP 로만 쓸 수 있게 제한한 CA + 서버 인증서.
 #                       CA 키는 만든 직후 지운다. certs/ca.crt 를 휴대폰에 설치하고 신뢰로 켠다
 D=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-PORT=${GENIE_PORT:-8790}
+PORT=${GENIE_PORT:-8790}; HTTPS_PORT=${GENIE_HTTPS_PORT:-8791}   # 사람에게는 https 를 알린다. http 는 스크립트와 nginx, ca.crt 받기용
 SERVER=${GENIE_SERVER:-$D/server.py}   # 다른 서버 파일(예: examples/)로 바꿔 띄울 수 있다
 PIDF=$D/server.pid; LOG=$D/server.log; PREV=$D/prev-default-sink; PREVSRC=$D/prev-default-source
 ip_addr(){ ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1); exit}}'; }
-sink_id(){ pactl list sinks short | awk '$2=="rtc_speaker"{print $1}'; }
-mod_id(){ pactl list modules short | awk '$2=="module-null-sink" && /sink_name=rtc_speaker( |$)/{print $1}'; }
-# 브라우저 마이크: 받은 소리를 rtc_mic_sink 싱크에 재생 → 그 모니터를 "RTC-Mic" 입력 장치로 보이게
-mic_ids(){ pactl list modules short | awk '/sink_name=rtc_mic_sink|source_name=rtc_mic/{print $1}'; }
-mic_up(){ pactl list sinks short | awk '{print $2}' | grep -qx rtc_mic_sink || pactl load-module module-null-sink sink_name=rtc_mic_sink \
-    sink_properties=device.description=RTC-Mic-Sink rate=48000 channels=1 >/dev/null
-  pactl list sources short | awk '{print $2}' | grep -qx rtc_mic || pactl load-module module-remap-source \
-    source_name=rtc_mic master=rtc_mic_sink.monitor source_properties=device.description=RTC-Mic >/dev/null; }
+sink_id(){ pactl list sinks short | awk '$2=="walkie_speaker"{print $1}'; }
+mod_id(){ pactl list modules short | awk '$2=="module-null-sink" && /sink_name=walkie_speaker( |$)/{print $1}'; }
+# 브라우저 마이크: 받은 소리를 walkie_mic_sink 싱크에 재생 → 그 모니터를 "Walkie Mic" 입력 장치로 보이게
+mic_ids(){ pactl list modules short | awk '/sink_name=walkie_mic_sink|source_name=walkie_mic/{print $1}'; }
+mic_up(){ null_dev walkie_mic_sink "Walkie Mic Sink" 1
+  pactl list sources short | awk '{print $2}' | grep -qx walkie_mic || pactl load-module module-remap-source \
+    source_name=walkie_mic master=walkie_mic_sink.monitor "source_properties='device.description=\"Walkie Mic\"'" >/dev/null; }
+# 실시간 대화(/live) 전용 장치. Walkie Speaker와 Walkie Mic는 /, /term, 전화의 묻고 답하기가 쓴다
+live_ids(){ pactl list modules short | awk '/sink_name=live_(speaker|mic)( |$)/{print $1}'; }
+live_up(){ null_dev live_speaker "Live Speaker" 2; null_dev live_mic "Live Mic" 1; }
+# 이름에 빈칸이 있으면 '…' 로 한 겹 더 감싸야 한다. 안 그러면 한글이 중간에 잘려 pactl list 가 모두 실패한다 (PipeWire 1.6.11 에서 확인)
+null_dev(){ pactl list sinks short | awk '{print $2}' | grep -qx "$1" || pactl load-module module-null-sink "sink_name=$1" "sink_properties='device.description=\"$2\"'" rate=48000 "channels=$3" >/dev/null; }
 addresses(){   # 접속할 주소. 한 줄에 "경로 이름"
   local p name H; H=$(python3 "$D/examples/phone/auth.py" show-url 2>/dev/null | sed -nE 's#^wss://([^/]+)/.*#\1#p'); echo "${2:-접속 주소}:"
-  while read -r p name; do echo "  $name  ${H:+https://$H$p  }http://$(ip_addr):$PORT$p"; done <<< "$1"; }
+  while read -r p name; do echo "  $name  ${H:+https://$H$p  }https://$(ip_addr):$HTTPS_PORT$p"; done <<< "$1"; }
 phone_number(){ local n; n=$(curl -fs -m 3 "http://127.0.0.1:$PORT/phone/status" | sed -nE 's/.*"display": "([^"]+)", "ready": true.*/\1/p'); [ -n "$n" ] && echo "  ${1:-전화번호}  $n"; return 0; }
 running(){ [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; }
 # 기본 장치 바꾸기: WirePlumber 가 조금 늦게 반영해서, 바뀔 때까지(최대 2초) 기다린다. 그래야 바로 다음 확인이 맞다
@@ -56,15 +60,14 @@ case "$1" in
     running || "$0" server      # tmux 밖이면 소리만이라도 켠다
     echo "live 는 못 켰어요 (이유는 위에). Claude Code 나 Pi 가 도는 tmux 창에서 실행하세요. 켜진 것:"; "$0" phone status; exit 1 ;;
   server)   # term 과 phone 도 이것으로 서버를 띄운다
-    [ -n "$(sink_id)" ] || pactl load-module module-null-sink sink_name=rtc_speaker \
-      sink_properties=device.description=RTC-Speaker rate=48000 channels=2 >/dev/null
-    mic_up
+    null_dev walkie_speaker "Walkie Speaker" 2
+    mic_up; live_up
     if ! running; then
       : > "$LOG"   # 시작 확인을 새 기록으로만 하려고 비운다
       nohup uv run --quiet --script "$SERVER" >>"$LOG" 2>&1 </dev/null &   # .venv 없이: 의존성은 server.py 머리에 (uv 캐시)
       echo $! > "$PIDF"; for i in $(seq 1 60); do grep -q "listening http" "$LOG" 2>/dev/null && break; sleep 0.5; done   # 첫 실행은 uv 가 패키지를 받느라 오래 걸린다
     fi
-    running && echo "켜짐: 스피커 http://$(ip_addr):$PORT · 마이크까지 https://$(ip_addr):8791 (입력 장치 이름: RTC-Mic)" \
+    running && echo "켜짐: https://$(ip_addr):$HTTPS_PORT (입력 장치 이름: Walkie Mic)" \
             || { echo "서버 시작 실패 — $LOG"; tail -5 "$LOG"; exit 1; } ;;
   stop)   # live 와 전화가 가상 장치와 서버를 쓰므로 그것부터 끈다
     "$D/examples/live/live" stop >/dev/null; "$D/examples/phone/phone" off
@@ -72,21 +75,21 @@ case "$1" in
     rm -f "$PIDF" "$D/examples/term/term.target"
     [ -f "$PREV" ] && set_default sink "$(cat "$PREV")" 2>/dev/null && rm -f "$PREV"
     [ -f "$PREVSRC" ] && set_default source "$(cat "$PREVSRC")" 2>/dev/null && rm -f "$PREVSRC"
-    for m in $(mic_ids | sort -rn); do pactl unload-module "$m"; done
+    for m in $( (mic_ids; live_ids) | sort -rn); do pactl unload-module "$m"; done
     m=$(mod_id); [ -n "$m" ] && pactl unload-module "$m"
     echo "모두 꺼짐: live, 전화, 서버(터미널 페이지) (가상 스피커 제거, 기본 출력: $(pactl get-default-sink))" ;;
   all)
     [ -n "$(sink_id)" ] || { echo "먼저 start"; exit 1; }
-    cur=$(pactl get-default-sink); [ "$cur" != rtc_speaker ] && echo "$cur" > "$PREV"
-    set_default sink rtc_speaker
-    src=$(pactl get-default-source); [ "$src" != rtc_mic ] && echo "$src" > "$PREVSRC"; set_default source rtc_mic
+    cur=$(pactl get-default-sink); [ "$cur" != walkie_speaker ] && echo "$cur" > "$PREV"
+    set_default sink walkie_speaker
+    src=$(pactl get-default-source); [ "$src" != walkie_mic ] && echo "$src" > "$PREVSRC"; set_default source walkie_mic
     echo "소리 → 브라우저, 마이크 ← 브라우저 (되돌리기: $0 local)" ;;
   local)
     [ -f "$PREV" ] && set_default sink "$(cat "$PREV")" && rm -f "$PREV"
     [ -f "$PREVSRC" ] && set_default source "$(cat "$PREVSRC")" && rm -f "$PREVSRC"
     echo "기본 출력: $(pactl get-default-sink) · 기본 입력: $(pactl get-default-source)" ;;
   term|phone)   # 뒤에 stop·status·setup·call(phone 만) 이나 start 옵션을 붙일 수 있다. 없으면 start
-    M=$1; shift; case "$1" in start|stop|status|setup|call) ;; *) set -- start "$@" ;; esac
+    M=$1; shift; case "$1" in start|stop|status|setup|call|mode) ;; *) set -- start "$@" ;; esac
     X=$D/examples/phone; export GENIE_PAGES=$D/examples/pages.py   # /, /term, /phone 을 한 서버에서
     [ "$1" = stop ] && exec "$X/phone" stop          # 전화도 끄고 원래 페이지(/)만 남긴다
     [ "$1" = status ] && M=phone
@@ -105,8 +108,8 @@ case "$1" in
     "$D/examples/live/live" "$@" || exit 1
     case "$1" in start|status) addresses '/live Live' Addresses; phone_number Phone ;; esac ;;
   test)
-    ffmpeg -loglevel error -f lavfi -i "sine=frequency=660:duration=2" -ac 2 -ar 48000 -f wav - | paplay -d rtc_speaker ;;
+    ffmpeg -loglevel error -f lavfi -i "sine=frequency=660:duration=2" -ac 2 -ar 48000 -f wav - | paplay -d walkie_speaker ;;
   status|*)
     echo "가상 스피커: $([ -n "$(sink_id)" ] && echo 있음 || echo 없음) · 서버: $(running && echo "실행 중 (:$PORT)" || echo 꺼짐) · 기본 출력: $(pactl get-default-sink) · 기본 입력: $(pactl get-default-source)"
-    running && echo "주소: http://$(ip_addr):$PORT" ;;
+    running && echo "주소: https://$(ip_addr):$HTTPS_PORT" ;;
 esac

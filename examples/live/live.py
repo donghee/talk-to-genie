@@ -4,7 +4,7 @@
 # ///
 """talk-to-genie live: 앞에서는 라이브 모델이 끊김 없이 대화하고, 일은 tmux 창의 하네스(Claude Code, Pi)에게 맡긴다.
 
-  RTC-Mic (브라우저나 전화로 하는 말) → 라이브 모델 → RTC-Speaker (브라우저나 전화로 들리는 말)
+  Live Mic (/live 페이지에서 하는 말) → 라이브 모델 → Live Speaker (/live 페이지에서 들리는 말)
                                            ↕ 도구: ask_claude, ask_quick, read_terminal, press_key, call_phone
                                       tmux 창 (harness.py → claude_code.py, pi.py)
 
@@ -24,8 +24,9 @@ E = lambda name, default: os.environ.get("GENIE_LIVE_" + name) or default
 TARGET = E("TARGET", "")
 MODEL = E("MODEL", live_model.DEFAULT)        # API 의 전체 이름: gemini-4-live, qwen-audio-3.1-live, qwen-audio-3.1-realtime-plus
 VOICE = E("VOICE", "Kore")
-MIC_SINK = E("MIC_SINK", "rtc_mic_sink")      # 브라우저와 전화가 마이크 소리를 트는 곳. 여기에 소리를 트는 프로그램이 있으면 누가 이어진 것이다
-SPEAKER = E("SPEAKER", "rtc_speaker")
+MIC_SINK = E("MIC_SINK", "live_mic")      # /live 페이지가 마이크 소리를 트는 곳. 여기에 소리를 트는 프로그램이 있으면 누가 이어진 것이다
+SPEAKER = E("SPEAKER", "live_speaker")
+INTERRUPT = E("INTERRUPT", "") == "1"         # 1 이면 끼어들 때 말을 멈춘다. 기본은 끝까지 말한다: 그동안 사용자가 한 말은 모델이 못 듣는다(2026-12-13 gemini-4-live 로 확인). Qwen 에는 안 통한다
 QUICK_STYLE = """실시간 통화 중에 맡긴 일이다. 답을 두 부분으로 쓰고, 사이에 --- 만 있는 줄을 하나 둔다.
 앞: 그대로 말로 전할 두세 문장. 목록, 주소, 표는 쓰지 않는다.
 뒤: 화면에 보여 줄 자세한 내용. 여러 가지를 찾았으면 번호를 붙여 하나씩 쓰고 날짜와 출처 주소를 붙인다."""      # ask_quick 의 답
@@ -53,10 +54,16 @@ TOOLS = [{"function_declarations": [
     {"name": "read_terminal", "behavior": "NON_BLOCKING", "description": "tmux 터미널에 지금 보이는 화면을 읽는다.",
      "parameters": {"type": "OBJECT", "properties": {}}},
     {"name": "press_key", "behavior": "NON_BLOCKING",
-     "description": "터미널에 키를 하나 누른다. 화면에 뜬 선택지를 사용자가 골랐을 때, 또는 Claude 가 하는 일을 그만두게 하라고 할 때(Escape)만 쓴다. 영상이나 소리를 끄는 데는 쓰지 않는다: 그건 ask_claude 로 맡긴다.",
+     "description": "터미널에 키를 하나 누른다. 화면에 뜬 선택지를 사용자가 골랐을 때, 또는 list_jobs 에 없는 일(사용자가 터미널에 직접 시킨 일)을 멈추라고 할 때(Escape)만 쓴다. 맡긴 일의 취소는 cancel_job. 영상이나 소리를 끄는 데는 쓰지 않는다: 그건 ask_claude 로 맡긴다.",
      "parameters": {"type": "OBJECT", "properties": {"key": {"type": "STRING", "enum": KEYS}}, "required": ["key"]}},
+    {"name": "list_jobs", "behavior": "NON_BLOCKING",
+     "description": "맡긴 일의 목록: 번호, 누가 하는지, 얼마나 됐는지, 무슨 일인지, 방금 끝난 일. 무엇을 하고 있냐, 어떻게 됐냐고 물을 때와 무엇을 취소할지 고를 때.",
+     "parameters": {"type": "OBJECT", "properties": {}}},
+    {"name": "cancel_job", "behavior": "NON_BLOCKING",
+     "description": "맡긴 일을 골라서 취소한다. 나머지는 그대로 한다. 이미 바꾼 것은 되돌리지 않는다. 번호를 모르면 list_jobs 를 먼저 부른다.",
+     "parameters": {"type": "OBJECT", "properties": {"numbers": {"type": "STRING", "description": "list_jobs 의 번호. 여럿이면 쉼표로(예: 1,3). 모두면 all"}}, "required": ["numbers"]}},
     {"name": "call_phone", "behavior": "NON_BLOCKING",
-     "description": "등록된 번호로 전화를 걸어 이 대화에 부른다. 통화료가 나온다. last4 가 없으면 걸 수 있는 번호의 목록을 준다.",
+     "description": "등록된 번호로 전화를 건다. 통화료가 나온다. 받은 사람이 이 대화에 들어오는지(라이브), 터미널의 Claude 와 따로 통화하는지(워키토키)는 전화 설정에 달렸고, 받으면 결과에 알려 준다. last4 가 없으면 걸 수 있는 번호의 목록을 준다.",
      "parameters": {"type": "OBJECT", "properties": {"last4": {"type": "STRING", "description": "번호의 끝 네 자리"},
                     "confirmed": {"type": "BOOLEAN", "description": "그 번호로 걸겠냐고 물었고 사용자가 그러라고 대답했을 때만 true"}}}},
 ]}]
@@ -78,6 +85,13 @@ class Phone:
         sys.path.insert(0, str(PHONE))
         try: import auth; return auth.owners()
         except ImportError: return []
+        finally: sys.path.remove(str(PHONE))
+
+    def joins(self):
+        """전화가 이 대화로 들어오는가 (전화 설정이 라이브인가)"""
+        sys.path.insert(0, str(PHONE))
+        try: import auth; return auth.call_mode() == "live"
+        except ImportError: return False
         finally: sys.path.remove(str(PHONE))
 
     async def call(self, last4, confirmed, user_spoke):
@@ -102,7 +116,7 @@ class Phone:
         try: ok, (line,) = await dial(hit[0])
         finally: self.busy = False
         log.info("call result: %s", "answered" if ok else "not connected")
-        return ("받았다. 이제 그 사람도 이 대화를 듣고 말한다" if ok else "걸리지 않았다: ") + ("" if ok else re.sub(r"\d{7,}", "(번호)", line))
+        return (("받았다. 이제 그 사람도 이 대화를 듣고 말한다" if self.joins() else "받았다. 그 전화는 터미널의 Claude 와 이어졌다(워키토키). 알림음 뒤에 말하면 된다. 너는 그 통화를 듣지 못한다") if ok else "걸리지 않았다: ") + ("" if ok else re.sub(r"\d{7,}", "(번호)", line))
 
 
 # ── 소리 ────────────────────────────────────────────────
@@ -125,7 +139,7 @@ class Player:
             if p.returncode is None: p.kill()
 
 async def someone():
-    """브라우저나 전화가 마이크를 이었는가."""
+    """/live 페이지가 마이크를 이었는가. /term, / 와 워키토키 전화는 다른 장치(Walkie Mic)를 쓰므로 여기 안 잡힌다."""
     sinks = dict(l.split("\t")[1::-1] for l in (await run("pactl", "list", "short", "sinks")).splitlines() if "\t" in l)
     return any(l.split("\t")[1] == sinks.get(MIC_SINK) for l in (await run("pactl", "list", "short", "sink-inputs")).splitlines() if "\t" in l)
 
@@ -138,8 +152,13 @@ async def calls():
                  if sinks.get(str(i["sink"])) == MIC_SINK and i["properties"].get("application.name") == "genie-phone"}
     except (ValueError, KeyError, TypeError): return None
 
+class Job:
+    """맡긴 일 하나. mark: 터미널에 입력했으면 그 표시. end: 끝난 때"""
+    def __init__(self, n, kind, text): self.n, self.kind, self.text, self.start, self.mark, self.task, self.end, self.how = n, kind, " ".join(text.split()), time.monotonic(), None, None, None, ""
+
 class Live:
     def __init__(self):
+        self.work = []                        # 맡긴 일들(Job). 끝난 것은 다섯 개까지 남긴다
         self.client = live_model.client(Path(__file__).resolve().parent, MODEL)
         self.agent, self.quick, self.player, self.phone = harness.kinds()[0](TARGET), parallel.Parallel(QUICK_STYLE, pane=TARGET), Player(), Phone()
         self.ended, self.calls = 0.0, set()
@@ -152,6 +171,7 @@ class Live:
             response_modalities=["AUDIO"], system_instruction=self.prompt, tools=TOOLS,
             speech_config={"voice_config": {"prebuilt_voice_config": {"voice_name": VOICE}}, "language_code": "ko-KR"},
             input_audio_transcription={}, output_audio_transcription={},
+            realtime_input_config={"activity_handling": "START_OF_ACTIVITY_INTERRUPTS" if INTERRUPT else "NO_INTERRUPTION"},
             context_window_compression={"sliding_window": {}}, session_resumption={"handle": self.handle})
 
     async def pick(self):
@@ -163,18 +183,55 @@ class Live:
             if t := self.said[w].strip(): log.info("%s: %s", LABEL[w], t)
             self.said[w] = ""
 
+    def listing(self):
+        now, who = time.monotonic(), {"ask_quick": "빠른 일꾼", "ask_claude": f"터미널의 {self.agent.name}"}; on = [j for j in self.work if not j.end]
+        return "\n".join(["하고 있는 일: " + ("" if on else "없다"), *[f"{j.n}번: {j.text[:120]} ({who[j.kind]}, 맡긴 지 {now - j.start:.0f}초)" for j in on],
+                          *(["끝난 일:"] * (len(on) < len(self.work))), *[f"{j.n}번: {j.text[:60]} ({j.how}, {now - j.end:.0f}초 전)" for j in self.work if j.end]])
+
+    async def cancel(self, numbers):
+        """고른 일만 취소한다."""
+        on = [j for j in self.work if not j.end]; every = str(numbers).strip().lower() == "all"; want = {int(x) for x in re.findall(r"\d+", str(numbers))}
+        hit = [j for j in on if every or j.n in want]
+        if not hit: return "그 번호로 하고 있는 일이 없다. 취소한 것이 없다.\n" + self.listing()
+        def drop(js):
+            for j in js: j.how = "취소"; j.task.cancel()      # 이 뒤에 온 답은 전하지 않는다
+        typed = [j for j in hit if j.mark]; drop([j for j in hit if not j.mark])      # 아직 터미널에 안 넣었거나 빠른 일꾼이 하는 일은 바로
+        ok, how = await self.agent.cancel([j.mark for j in typed]) if typed else (True, "바로 멈췄다")
+        if ok: drop(typed)
+        else: hit = [j for j in hit if j not in typed]
+        if not hit: return f"취소하지 못했다: {how}.\n" + self.listing()
+        await asyncio.wait([j.task for j in hit], timeout=5)
+        log.info("cancelled %s: %s", ", ".join(str(j.n) for j in hit), how)
+        return f"취소한 일: {', '.join(f'{j.n}번 {j.text[:60]}' for j in hit)}. {how}. 이미 바꾼 것이 있으면 그대로 남아 있다.\n" + self.listing()
+
     async def tool(self, fc, session):
+        """도구 하나. 맡기는 일이면 목록에 올리고, 취소되면 조용히 끝낸다."""
+        if fc.name not in ("ask_claude", "ask_quick"): return await self._tool(fc, session)
+        j = Job(max([x.n for x in self.work], default=0) + 1, fc.name, (fc.args or {}).get("task", "")); j.task = asyncio.current_task(); self.work.append(j)
+        try: await self._tool(fc, session, j)
+        except asyncio.CancelledError:
+            if j.how != "취소": raise
+            j.task.uncancel()
+            if self.ready.is_set() and self.session is session:
+                await session.send_tool_response(function_responses=[types.FunctionResponse(id=fc.id, name=fc.name, response={"result": "사용자가 취소했다", "scheduling": "SILENT"})])
+        finally:
+            j.end, j.how = j.end or time.monotonic(), j.how or "끝남"
+            for old in [x for x in self.work if x.end][:-5]: self.work.remove(old)
+
+    async def _tool(self, fc, session, j=None):
         args = fc.args or {}
         try:
             await self.pick()
-            if fc.name == "ask_claude": result = await self.agent.ask(args.get("task", ""))
+            if fc.name == "ask_claude": result = await self.agent.ask(args.get("task", ""), j)
+            elif fc.name == "list_jobs": result = self.listing()
+            elif fc.name == "cancel_job": result = await self.cancel(args.get("numbers", ""))
             elif fc.name == "ask_quick":
                 self.quick.cwd = (await run("tmux", "display-message", "-p", "-t", TARGET, "#{pane_current_path}")).strip() or None      # Claude 가 이미 도는 폴더라 신뢰를 다시 묻지 않는다
                 a = await self.quick.ask(args.get("task", ""))
                 if a.kind == "ANSWER":
                     self.job(self.agent.show(args.get("task", ""), a.detail, parallel.OUT))
                     result = f"끝났다. 자세한 내용은 터미널의 {self.agent.name} 창에도 나온다. 답:\n" + a.spoken
-                else: result = await self.agent.ask(args.get("task", ""))      # 못 하는 일은 터미널의 하네스에게
+                else: j.kind = "ask_claude"; result = await self.agent.ask(args.get("task", ""), j)      # 못 하는 일은 터미널의 하네스에게
             elif fc.name == "read_terminal": result = (await harness.screen(TARGET))[-4000:]
             elif fc.name == "press_key" and args.get("key") in KEYS:
                 log.info("key pressed: %s", args["key"])
@@ -183,6 +240,7 @@ class Live:
             else: result = "없는 도구나 키다"
         except Exception as e:
             log.error("tool failed %s: %s", fc.name, type(e).__name__); result = "실패했다"
+        if j: j.end, j.how = time.monotonic(), j.how or "끝남"      # 답이 왔다. 전하기를 기다리는 동안은 취소할 일이 아니다
         if result is None:                # 앞 결과와 함께 이미 전했다
             if self.ready.is_set() and self.session is session:
                 await session.send_tool_response(function_responses=[types.FunctionResponse(

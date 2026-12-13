@@ -29,6 +29,14 @@ def any_caller():
     """아무 번호나 받는가 (시험용). auth.py any on|off"""
     return (DIR / "any_caller").exists()
 
+MODES = {"walkie": "워키토키: 터미널의 Claude 와, 알림음 뒤에 한 번씩 말한다", "live": "라이브: 라이브 모델과 그냥 말한다 (talk-to-genie live 가 꺼져 있으면 워키토키로)"}
+def call_mode():
+    """전화(받는 것과 거는 것)를 무엇과 이을지. /phone/options 페이지나 auth.py mode 로 바꾼다. 다음 통화부터 쓴다."""
+    f = DIR / "call_mode"
+    m = f.read_text().strip() if f.exists() else ""
+    return m if m in MODES else "walkie"
+def set_call_mode(m): write(DIR / "call_mode", m)
+
 def is_owner(n):
     n = norm(n)
     return any([hmac.compare_digest(n, o) for o in owners()])
@@ -142,6 +150,11 @@ if __name__ == "__main__":
         if sys.argv[2:] == ["on"]: write(DIR / "any_caller", "")
         elif sys.argv[2:] == ["off"]: (DIR / "any_caller").unlink(missing_ok=True)
         print("아무 번호나 받음 (주의: 누구나 이 컴퓨터에 말로 시킬 수 있다)" if any_caller() else "허용한 번호만 받음"); sys.exit()
+    if cmd == "mode":
+        if len(sys.argv) > 2:
+            if sys.argv[2] not in MODES: sys.exit("사용법: auth.py mode walkie|live")
+            set_call_mode(sys.argv[2])
+        print(call_mode(), "-", MODES[call_mode()]); sys.exit()
     if cmd in ("owner-add", "owner-del"):
         if len(sys.argv) != 3: sys.exit(f"사용법: auth.py {cmd} 전화번호")
         {"owner-add": add_owner, "owner-del": del_owner}[cmd](sys.argv[2]); sys.exit()
@@ -151,4 +164,4 @@ if __name__ == "__main__":
             if not ok: ask()
         if p := kat_problem(): sys.exit("✗ " + p)
     elif cmd in ("url", "owner", "kat"): {"url": ask_url, "owner": ask_owner, "kat": ask_kat}[cmd]()
-    elif cmd != "setup": sys.exit("사용법: auth.py init|ready|setup|show-url|url|owner|kat|owners|owner-add 번호|owner-del 번호|any on·off")
+    elif cmd != "setup": sys.exit("사용법: auth.py init|ready|setup|show-url|url|owner|kat|owners|owner-add 번호|owner-del 번호|any on·off|mode walkie·live")

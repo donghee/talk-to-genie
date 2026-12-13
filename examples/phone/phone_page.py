@@ -43,15 +43,16 @@ body{display:flex;flex-direction:column}
 <body><div id="r"><a id="t"><div id="c"><svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path
  d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg></div>
 <div id="s" role="status">Checking…</div></a>
-<p id="n"><b>Speak after the rising chime.</b> It is not always listening.</p></div>
+<p id="n"></p></div>
 <iframe id="f" title="terminal" src="/tty/"></iframe>
 <script>
 // 전화를 받을 준비가 됐을 때만 원을 tel: 링크로 만든다. 준비가 안 됐을 때 걸면 아무도 받지 않기 때문
-const t=document.getElementById('t'),s=document.getElementById('s');
+const t=document.getElementById('t'),s=document.getElementById('s'),n=document.getElementById('n');
 function show(on,text,number,busy){t.className=on?'on':busy?'busy':'';s.textContent=text;
   if(on)t.href='tel:'+number;else t.removeAttribute('href');}
 async function check(){
   try{const r=await fetch('/phone',{cache:'no-store'});if(!r.ok)throw 0;const p=await r.json();
+    n.innerHTML=p.live?'<b>Just talk.</b> The live model answers.':'<b>Speak after the rising chime.</b> It is not always listening.';
     if(!p.number)show(false,'No phone number yet · run talk-to-genie phone setup');
     else if(!p.ready)show(false,p.display+' · not answering');
     else if(p.busy)show(false,'On a call · '+p.display,null,true);   // 한 번에 한 통화만 받는다
@@ -90,7 +91,8 @@ async def index(request):
 async def phone(request):
     n = auth.kat()["number"]
     display = "%s-%s-%s" % (n[:3], n[3:-4], n[-4:]) if len(n) >= 10 else n
-    return web.json_response({"number": n, "display": display, "ready": ready(), "busy": busy()})
+    return web.json_response({"number": n, "display": display, "ready": ready(), "busy": busy(),
+                              "mode": auth.call_mode(), "live": auth.call_mode() == "live" and term.voice_tap.live_on()})      # live: 지금 걸면 라이브 모델이 받는가
 
 
 @web.middleware

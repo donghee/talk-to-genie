@@ -1,17 +1,17 @@
 # talk-to-genie live
 
 An experiment: **talk naturally, let Claude Code or Pi do the work.** [Gemini Live](https://ai.google.dev/gemini-api/docs/live) is in front and
-holds the conversation; it listens while it speaks, and you can interrupt it. When something needs the computer, it hands the job to
+holds the conversation. It finishes what it is saying, and does not hear what you say meanwhile; with `GENIE_LIVE_INTERRUPT=1` you can interrupt it. When something needs the computer, it hands the job to
 Claude Code or Pi in a tmux pane, keeps talking with you meanwhile, and tells you the result.
 
 ```
-browser (WebRTC) or phone call ──▶ RTC-Mic ──▶ live.py ◀──▶ Gemini Live
-             ▲                                  │   │ ask_claude · ask_quick · read_terminal · press_key · call_phone
-             └───────── RTC-Speaker ◀───────────┘   ▼
+browser (/live, WebRTC)      ──▶ Live Mic ──▶ live.py ◀──▶ Gemini Live
+             ▲                                  │   │ ask_claude · ask_quick · list_jobs · cancel_job · read_terminal · press_key · call_phone
+             └───────── Live Speaker ◀──────┘   ▼
                                                  tmux pane: Claude Code or Pi
 ```
 
-The audio path is the same as in [talk-to-genie term](../term) (WebRTC) and [talk-to-genie phone](../phone); only the listener changes.
+The audio works as in [talk-to-genie term](../term) (WebRTC), but on two virtual devices of its own. So `/live` plays only the live model, not other Linux sound.
 
 ## Use
 
@@ -26,14 +26,14 @@ talk-to-genie live stop       # back to Claude Code's own voice input
 ```
 
 Open `/live` over https, tap the circle, and talk. It is the `/term` page with another hint, which also says when live is off.
-`talk-to-genie live` also turns on talk-to-genie phone if it is set up, so a call to that number reaches Gemini too.
-  `/live/phone` has the call link and a field to register a number (Korean numbers, five at most; anyone who can open the page can use it). `live stop` leaves the phone on.
+`talk-to-genie live` also turns on [talk-to-genie phone](../phone) if it is set up. A call reaches Claude Code in the pane, as on `/term` (walkie-talkie, the default), or Gemini (live): choose on `/phone/options` or with `talk-to-genie phone mode live`.
+  `/phone/options` has that choice, the call link and a field to register a number (Korean numbers, five at most; anyone who can open the page can use it). `live stop` leaves the phone on.
 
 - Connections come back by themselves: the page redials when the network or the server was gone, the terminal and Gemini too. Back within two
-  minutes, the conversation goes on; later it starts anew. A dropped phone call has to be called again.
-- Gemini is connected only while a browser microphone or a call is connected.
-- While live is on, Claude Code's own recording is not started and its answers are not read aloud (`~/.claude/tts-off` and
-  `tts-no-autotap`, used by the hook in `term/claude`, are created and removed again), so nothing is heard or said twice.
+  minutes, the conversation goes on; later it starts anew.
+- Gemini is connected only while the microphone of a `/live` page, or a call in live mode, is connected.
+- While live is on, answers to `[Call …]` jobs are told by the live model only. Other answers are read aloud by the hook in `term/claude` only while `/term` (or `/`) is connected with a microphone or during a phone call,
+  on Walkie Speaker; otherwise it stays quiet (`~/.claude/tts-off` and `tts-no-autotap`, marked `genie-live`, are created and removed again).
 - Jobs are typed into the pane as `[Call 12:34:56] …`. The answer is read from the session files of the program in the pane. Those of Claude Code (`~/.claude`) are not a
   documented interface; without its status file, the visible screen tells whether it is working.
 - By default a job goes to `ask_quick`; only what needs this computer or the conversation so far goes to the pane. Each one starts a new worker (Pi or Claude Code, the same as in the pane;
@@ -45,7 +45,7 @@ Open `/live` over https, tap the circle, and talk. It is the `/term` page with a
 
 How Gemini talks and what it hands over is written in [`prompt.md`](prompt.md). It is read again for every new conversation: edit it, then reconnect.
 What the program in the pane should know about a call is `NOTE` in `harness.py` (and `EXTRA` in `claude_code.py` and `pi.py`). It is added once, to the first job of a conversation, and
-again for every new phone call, when a browser comes back after more than two minutes, and when the pane starts a new conversation (`/clear` in Claude Code, `/new` in Pi).
+again when a browser comes back after more than two minutes, and when the pane starts a new conversation (`/clear` in Claude Code, `/new` in Pi).
 Every other job gets the one-line `BRIEF` (in the same files).
 The tools and the limits on phone calls are in `live.py`.
 
@@ -91,7 +91,9 @@ With auto-call-assistant it never hung up by itself, so no summary was written: 
   products**; use a paid key for anything private.
 - Whoever can open the page or call the number can give the agent in the pane work, with the permissions that pane has. There is no login.
 - Gemini is told to ask back before deleting, sending, paying or publishing. That is an instruction to a model, not a lock.
-- `call_phone` rings a number allowed in talk-to-genie phone ("call me on 1234"). The limits are in code, not only in the prompt: allowed numbers
+- `list_jobs` tells which jobs are being done and for how long; `cancel_job` cancels the ones you pick ("stop the news search"). A job that runs alone in the pane is stopped with Escape.
+  If the program in the pane is doing something else too, it is told to drop only that job, which takes until its current command ends. Nothing is undone.
+- `call_phone` rings a number allowed in talk-to-genie phone ("call me on 1234"). Who answers joins the conversation in live mode, and talks to Claude Code in the pane in walkie-talkie mode. The limits are in code, not only in the prompt: allowed numbers
   only, not before Gemini asked and you spoke after that, 60 s between calls, 5 an hour. Gemini gets the last four digits, never the whole number.
   Whoever answers joins the conversation and can give the agent work too.
 - The conversation is saved as text in `live.log` (readable only by you, not in git).
@@ -102,5 +104,6 @@ Talks to the real Gemini and to a Claude Code pane you give it, on temporary vir
 
 ```bash
 uv run --script test_live.py <tmux pane with Claude Code>
+uv run --script test_jobs.py                # listing and cancelling jobs, with fakes
 uv run --script test_call_phone.py [model]   # the call rules; never places a call
 ```

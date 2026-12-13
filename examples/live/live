@@ -1,8 +1,9 @@
 #!/bin/bash
-# talk-to-genie live: 브라우저나 전화로 라이브 모델과 끊김 없이 대화하고, 일은 tmux 창의 Claude Code 나 Pi 에게 맡긴다 (실험)
-#   talk-to-genie live start [tmux 대상]   지금 tmux 창(또는 대상)의 Claude Code 나 Pi 를 뒤에 두고 켠다. 브라우저·전화는 켜져 있는 것을 그대로 쓴다
+# talk-to-genie live: 브라우저(/live)로 라이브 모델과 끊김 없이 대화하고, 일은 tmux 창의 Claude Code 나 Pi 에게 맡긴다 (실험)
+#   talk-to-genie live start [tmux 대상]   지금 tmux 창(또는 대상)의 Claude Code 나 Pi 를 뒤에 두고 켠다. 브라우저는 켜져 있는 것을 그대로 쓴다. 전화는 /phone/options 에서 고른 쪽과 이어진다
 #                                      다른 모델로: GENIE_LIVE_MODEL=gemini-4-live talk-to-genie live start
 #                                      Qwen 으로: GENIE_LIVE_MODEL=qwen-audio-3.1-realtime-plus (또는 qwen-audio-3.1-live) talk-to-genie live (DASHSCOPE_API_KEY, WORKSPACE_ID 가 있어야 한다. 말소리가 Alibaba 로 간다)
+#                                      말하는 중에 끼어들 수 있게: GENIE_LIVE_INTERRUPT=1 (기본은 끝까지 말하고, 그동안 한 말은 못 듣는다)
 #                                      에이전트를 다르게 보려면: PARALLEL_SHOW=team (나란히) 또는 background (칸 없이). 기본은 float (떠 있는 칸)
 #   talk-to-genie live stop                끈다. 원래대로 Claude 음성 입력과 답 읽어 주기를 쓴다
 #   talk-to-genie live status
@@ -21,7 +22,7 @@ case "$1" in
     T=$(tmux display-message -p -t "${2:-$TMUX_PANE}" '#{pane_id}' 2>/dev/null)
     WHO=$([ -n "$T" ] && python3 -B "$E/harness.py" "$T") || { echo "Not a tmux pane running a harness live can use: ${2:-$TMUX_PANE} ($(python3 -B "$E/harness.py"))"; exit 1; }
     NO=$(python3 "$E/../live_model.py" "$E" ${GENIE_LIVE_MODEL:+"$GENIE_LIVE_MODEL"}) || { echo "Missing $NO ($E/.env or environment)"; exit 1; }
-    pactl list short sinks | cut -f2 | grep -qx rtc_mic_sink || { echo "Start talk-to-genie term or talk-to-genie phone first"; exit 1; }
+    pactl list short sinks | cut -f2 | grep -qx live_mic || { echo "Start talk-to-genie term or talk-to-genie phone first"; exit 1; }
     running && "$0" stop >/dev/null
     ( umask 077; touch "$LOG" ); chmod 600 "$LOG"; N=$(wc -l < "$LOG")
     GENIE_LIVE_TARGET=$T setsid nohup "$E/live" _run >>"$LOG" 2>&1 </dev/null &
@@ -37,5 +38,5 @@ case "$1" in
     rm -f "$PIDF"; quiet_off; echo "Off. Back to Claude voice input and reading answers aloud" ;;
   status|"") running && { echo "On"; grep -av -e ' Me: ' -e ' Genie: ' -e ' Pickle: ' -e ' 나: ' -e ' 피클: ' "$LOG" | tail -3; } || echo "Off" ;;
   log) tail -n 40 -f "$LOG" ;;
-  *) sed -n '2,9p' "$0"; exit 1 ;;
+  *) sed -n '2,10p' "$0"; exit 1 ;;
 esac

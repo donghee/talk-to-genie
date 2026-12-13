@@ -5,9 +5,9 @@ The talk-to-genie page plays Linux sound and sends the browser's microphone to L
 **tmux terminal** (the Claude Code pane) under the button, so you can hear, speak and watch in one page.
 
 ```
-phone / browser  ──mic──▶  RTC-Mic      ──▶  Claude Code voice (tap) ──▶ claude-voice-tap auto-sends
+phone / browser  ──mic──▶  Walkie Mic      ──▶  Claude Code voice (tap) ──▶ claude-voice-tap auto-sends
      ▲   page: button + terminal (xterm.js /tty/)                                │
-     └──speaker──  RTC-Speaker  ◀── mpv ◀── Stop hook (tts-on-stop.sh) reads the answer ◀┘
+     └──speaker──  Walkie Speaker  ◀── mpv ◀── Stop hook (tts-on-stop.sh) reads the answer ◀┘
                                                  └─▶ then starts recording again (loop)
 ```
 
@@ -60,7 +60,7 @@ Open `https://<ip>:8791` on the phone and tap the circle once.
 ### 3. Route Linux sound and mic through the browser
 
 ```bash
-talk-to-genie all     # default output → RTC-Speaker, default input → RTC-Mic
+talk-to-genie all     # default output → Walkie Speaker, default input → Walkie Mic
 talk-to-genie local   # undo
 ```
 
@@ -89,7 +89,7 @@ Replace `/path/to/talk-to-genie` with where you cloned this repository.
 | Piece | What it does |
 |---|---|
 | `voice` tap mode | Space on an empty input starts recording; Space again stops and sends. |
-| Stop hook `tts-on-stop.sh` | Rewrites the last answer as 2–3 spoken sentences with `claude -p --model haiku`, plays them with `mpv`, then runs `claude-voice-tap on $TMUX_PANE` so recording starts again. A newer answer cuts off the one being read. |
+| Stop hook `tts-on-stop.sh` | Rewrites the last answer as 2–3 spoken sentences with `claude -p --model haiku`, plays them with `mpv`, then runs `claude-voice-tap on $TMUX_PANE` so recording starts again. With a browser microphone or a call on Walkie Mic it speaks on Walkie Speaker, otherwise on the default output. A newer answer cuts off the one being read. |
 | UserPromptSubmit `claude-voice-tap done` | Stops the auto-send watcher once a prompt is sent. |
 | `statusline.sh` | Shows the auto-send countdown: a circle that fills while the dictated text stays unchanged. |
 
@@ -179,7 +179,7 @@ when it comes back.
 Converted PDFs stay in `~/.cache/talk-to-genie` (readable only by you) for 30 days, named by the content of the file: the next page opens
 at once, and a changed file is converted again. LibreOffice does office files, `rhwp` does HWP/HWPX.
 
-vidcat: mpv plays the sound on this machine (RTC-Speaker after `talk-to-genie all`; it does not travel over ssh) and is the clock; ffmpeg makes the pictures, and each is sent when mpv reaches it.
+vidcat: mpv plays the sound on this machine (Walkie Speaker after `talk-to-genie all`; it does not travel over ssh) and is the clock; ffmpeg makes the pictures, and each is sent when mpv reaches it.
 Browsers get 12 JPEG frames a second (0.2-0.45 MB/s each), kitty and ghostty 8 PNG frames (about 1-3 MB/s each); a slow terminal
 skips frames. On a slow ssh link this also slows down typing: leave that terminal out or lower `--fps`.
 
