@@ -23,7 +23,7 @@ from websockets.asyncio.client import connect
 
 log = logging.getLogger("live")
 LANGUAGE = os.environ.get("QWEN_LIVE_LANGUAGE", "ko")                             # realtime 모델이 듣고 말하는 언어
-FRONT = os.environ.get("QWEN_LIVE_FRONT", "qwen-audio-4.0-realtime-preview")      # 서비스 안에서 말하는 모델. 들으면서 말하기(duplex)는 문서에 이것만 나온다
+SESSION_MODEL = os.environ.get("QWEN_LIVE_SESSION_MODEL", "qwen-audio-4.0-realtime-preview")      # 서비스 안에서 말하는 모델(session.model). 이름은 공식 예제의 SESSION_MODEL 을 따랐다. 들으면서 말하기(duplex)는 문서에 이것만 나온다
 REGION = os.environ.get("QWEN_LIVE_REGION", "cn-beijing")                         # 키를 만든 지역. 싱가포르는 ap-southeast-1
 VOICES = {"zhixia", "yunshu", "xiaoman", "wanfeng", "qingyou", "poxiao", "maiya", "wulong", "xuesong"}
 RULES = """
@@ -144,7 +144,7 @@ class Client:
             setup = {"instructions": config.system_instruction + RULES, "modalities": ["text", "audio"]}
             if turns: setup |= {"voice": voice if voice.endswith("_v3.1") else "longanqian_v3.1", "turn_detection": {"type": "smart_turn_v2"}, "input_audio_transcription": {"language": LANGUAGE},
                                 "output_audio": {"language": LANGUAGE}, "tools": [{"type": "function", "function": f} for f in fs]}
-            else: setup |= {"model": FRONT, "voice": voice if voice in VOICES else "zhixia", "turn_detection": {"type": "duplex"}, "delegation": {"type": "client"}, "tools": [{"type": "function", **f} for f in fs]}
+            else: setup |= {"model": SESSION_MODEL, "voice": voice if voice in VOICES else "zhixia", "turn_detection": {"type": "duplex"}, "delegation": {"type": "client"}, "tools": [{"type": "function", **f} for f in fs]}
             await s.send("session.update", session=setup)
             async with asyncio.timeout(15):
                 while (m := json.loads(await ws.recv())).get("type") != "session.updated":

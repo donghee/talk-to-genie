@@ -11,7 +11,7 @@ browser (/live, WebRTC)      ──▶ Live Mic ──▶ live.py ◀──▶ G
                                                  tmux pane: Claude Code or Pi
 ```
 
-The audio works as in [talk-to-genie term](../term) (WebRTC), but on two virtual devices of its own. So `/live` plays only the live model, not other Linux sound.
+The audio works as in [talk-to-genie term](../term) (WebRTC), but on two virtual devices of its own. While `/live` is connected, Live Speaker is also the default output, so videos and music play there.
 
 ## Use
 
@@ -80,7 +80,8 @@ GENIE_LIVE_MODEL=qwen-audio-3.1-live talk-to-genie live            # listens whi
 ```
 
 Needs `DASHSCOPE_API_KEY` and `WORKSPACE_ID` (Alibaba Cloud Model Studio), looked up like the Gemini key. `QWEN_LIVE_REGION` is the region of the key
-(`cn-beijing`, or `ap-southeast-1` for Singapore), `QWEN_LIVE_LANGUAGE` the language of realtime-plus (`ko`). Your voice then goes to Alibaba Cloud.
+(`cn-beijing`, or `ap-southeast-1` for Singapore), `QWEN_LIVE_LANGUAGE` the language of realtime-plus (`ko`), `QWEN_LIVE_SESSION_MODEL` the model that talks in `qwen-audio-3.1-live`
+(`session.model`, `qwen-audio-4.0-realtime-preview`). Your voice then goes to Alibaba Cloud.
 
 In our short tests `qwen-audio-3.1-live` left the Korean transcript mostly empty, and once said it would hand over a job without doing it.
 With auto-call-assistant it never hung up by itself, so no summary was written: keep Gemini for that. The code is in [`qwen_live.py`](../qwen_live.py).

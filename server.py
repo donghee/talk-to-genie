@@ -14,12 +14,14 @@ from aiortc import RTCPeerConnection, RTCSessionDescription, RTCConfiguration, M
 from aiortc.contrib.media import MediaRelay
 import av
 
+import default_audio
+
 PORT = int(os.environ.get("GENIE_PORT", "8790"))
 SOURCE = os.environ.get("GENIE_SOURCE", "walkie_speaker.monitor")
 HTTPS_PORT = int(os.environ.get("GENIE_HTTPS_PORT", "8791"))
 MIC_SINK = os.environ.get("GENIE_MIC_SINK", "walkie_mic_sink")     # 브라우저 마이크 소리를 여기에 재생 → "Walkie Mic" 입력으로 보인다
 # 실시간 대화(/live)는 다른 장치를 쓴다: 라이브 모델의 말과 사용자의 말이 Claude 음성 입력, 답 읽어 주기와 섞이지 않게
-LIVE_SOURCE = os.environ.get("GENIE_LIVE_SOURCE", "live_speaker.monitor")
+LIVE_SOURCE = os.environ.get("GENIE_LIVE_SPEAKER", "live_speaker") + ".monitor"      # live.py 와 같은 변수
 LIVE_MIC_SINK = os.environ.get("GENIE_LIVE_MIC_SINK", "live_mic")
 CERTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "certs")
 RATE, CH, SAMPLES = 48000, 2, 960            # 20ms 씩
@@ -62,6 +64,7 @@ class ParecTrack(MediaStreamTrack):
 
 async def pipe_mic(track, peer, sink=MIC_SINK):
     """브라우저에서 온 마이크 트랙을 48kHz 모노 s16 으로 바꿔 pacat 으로 sink 에 재생한다."""
+    await default_audio.use(sink)      # 이어져 있는 동안 기본 출력과 입력을 그쪽 장치로
     proc = await asyncio.create_subprocess_exec(
         "pacat", "--playback", "-d", sink, "--format=s16le", f"--rate={RATE}", "--channels=1",
         "--latency-msec=40", "--client-name=genie-web", "--raw", stdin=asyncio.subprocess.PIPE)
@@ -78,6 +81,7 @@ async def pipe_mic(track, peer, sink=MIC_SINK):
     finally:
         if proc.returncode is None:
             proc.kill()
+        default_audio.release_later(sink)
 
 
 relay = MediaRelay()
@@ -254,6 +258,7 @@ def run(app):
         sc.load_cert_chain(os.path.join(CERTS, "server.crt"), os.path.join(CERTS, "server.key"))
         await web.TCPSite(runner, "0.0.0.0", HTTPS_PORT, ssl_context=sc).start()
         log.info("listening http :%d, https :%d (source %s, mic -> %s)", PORT, HTTPS_PORT, SOURCE, MIC_SINK)
+        default_audio.release_later(wait=20)      # 서버가 다시 켜지는 사이에 떠난 브라우저가 있으면 여기서 돌린다
         await asyncio.Event().wait()
     asyncio.run(main())
 

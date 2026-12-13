@@ -19,7 +19,7 @@ PORT = int(os.environ.get("GENIE_PHONE_PORT", "8792"))       # 8790·8791 은 ta
 # 전화가 이어지면 이 tmux 창의 Claude 음성 입력을 켠다 (talk-to-genie term 과 같은 claude-voice-tap). 끄기: VOICE_TAP=0
 TARGET = os.environ.get("GENIE_PHONE_TARGET", "")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-import voice_tap     # / 와 /term 도 같이 쓰는 파일
+import default_audio, voice_tap     # / 와 /term 도 같이 쓰는 파일
 VOICE_TAP = voice_tap.find("GENIE_PHONE_VOICE_TAP")
 BRIDGE_SOURCE = os.environ.get("GENIE_PHONE_BRIDGE_SOURCE", "walkie_speaker.monitor")   # 이 소리를 전화로 보낸다
 BRIDGE_SINK = os.environ.get("GENIE_PHONE_BRIDGE_SINK", "walkie_mic_sink")              # 전화 소리를 여기에 튼다 → Walkie Mic
@@ -249,6 +249,7 @@ class Bridge:
             out, _ = await p.communicate()
             if name not in [l.split("\t")[1] for l in out.decode().splitlines() if "\t" in l]:
                 raise RuntimeError("오디오 장치가 없다: " + name)
+        await default_audio.use(self.sink)      # 통화하는 동안 기본 출력과 입력을 그쪽 장치로
         # 작은 파이프(0.5초)에 쓰고 넘치면 버린다. 그래야 밀린 소리가 지연으로 쌓이지 않는다
         r, self.pipe = os.pipe()
         try:
@@ -297,6 +298,7 @@ class Bridge:
                 try: p.kill()
                 except ProcessLookupError: pass
                 await p.wait()
+        default_audio.release_later(self.sink)
 
 # ── 녹음 ────────────────────────────────────────────────
 class Recorder:

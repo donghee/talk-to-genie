@@ -23,7 +23,6 @@ browser (same network) ──▶ page: call link (tel:070…) + tmux terminal (/
 
 ```bash
 ./phone setup     # once: public nginx address, your mobile number, kat account ID / API key / 070 number
-talk-to-genie all               # Claude Code's voice input and TTS use Walkie Mic / Walkie Speaker (undo: talk-to-genie local)
 ./phone start     # run it in the Claude Code tmux pane; or pass a tmux target
 ./phone call 01012345678   # call out from the 070 number (allowed numbers only)
 ./phone status

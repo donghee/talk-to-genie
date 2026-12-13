@@ -18,6 +18,8 @@ D=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 PORT=${GENIE_PORT:-8790}; HTTPS_PORT=${GENIE_HTTPS_PORT:-8791}   # 사람에게는 https 를 알린다. http 는 스크립트와 nginx, ca.crt 받기용
 SERVER=${GENIE_SERVER:-$D/server.py}   # 다른 서버 파일(예: examples/)로 바꿔 띄울 수 있다
 PIDF=$D/server.pid; LOG=$D/server.log; PREV=$D/prev-default-sink; PREVSRC=$D/prev-default-source
+# 서버가 연결된 동안만 기본 장치를 바꿀 때 적어 둔 원래 장치(default_audio.py)를 이 명령이 넘겨받는다
+take_auto(){ local a p; for a in sink source; do p=$D/prev-default-$a; a=$D/prev-auto-$a; [ -f "$a" ] || continue; if [ -f "$p" ]; then rm -f "$a"; else mv "$a" "$p"; fi; done; }
 ip_addr(){ ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1); exit}}'; }
 sink_id(){ pactl list sinks short | awk '$2=="walkie_speaker"{print $1}'; }
 mod_id(){ pactl list modules short | awk '$2=="module-null-sink" && /sink_name=walkie_speaker( |$)/{print $1}'; }
@@ -73,6 +75,7 @@ case "$1" in
     "$D/examples/live/live" stop >/dev/null; "$D/examples/phone/phone" off
     if running; then kill "$(cat "$PIDF")"; for i in $(seq 50); do running || break; sleep 0.1; done; fi
     rm -f "$PIDF" "$D/examples/term/term.target"
+    take_auto
     [ -f "$PREV" ] && set_default sink "$(cat "$PREV")" 2>/dev/null && rm -f "$PREV"
     [ -f "$PREVSRC" ] && set_default source "$(cat "$PREVSRC")" 2>/dev/null && rm -f "$PREVSRC"
     for m in $( (mic_ids; live_ids) | sort -rn); do pactl unload-module "$m"; done
@@ -80,11 +83,13 @@ case "$1" in
     echo "모두 꺼짐: live, 전화, 서버(터미널 페이지) (가상 스피커 제거, 기본 출력: $(pactl get-default-sink))" ;;
   all)
     [ -n "$(sink_id)" ] || { echo "먼저 start"; exit 1; }
-    cur=$(pactl get-default-sink); [ "$cur" != walkie_speaker ] && echo "$cur" > "$PREV"
+    take_auto
+    cur=$(pactl get-default-sink); case "$cur" in walkie_speaker|live_speaker) ;; *) echo "$cur" > "$PREV" ;; esac
     set_default sink walkie_speaker
     src=$(pactl get-default-source); [ "$src" != walkie_mic ] && echo "$src" > "$PREVSRC"; set_default source walkie_mic
     echo "소리 → 브라우저, 마이크 ← 브라우저 (되돌리기: $0 local)" ;;
   local)
+    take_auto
     [ -f "$PREV" ] && set_default sink "$(cat "$PREV")" && rm -f "$PREV"
     [ -f "$PREVSRC" ] && set_default source "$(cat "$PREVSRC")" && rm -f "$PREVSRC"
     echo "기본 출력: $(pactl get-default-sink) · 기본 입력: $(pactl get-default-source)" ;;

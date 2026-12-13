@@ -41,8 +41,6 @@ case "$1" in
   stop) phone_off; server_off; "$RTC" server; echo "전화 꺼짐. 원래 talk-to-genie 페이지로 돌아왔어요" ;;
   status|"")
     IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1); exit}}')
-    echo "페이지: $(page_on && echo "켜짐 https://$IP:${GENIE_HTTPS_PORT:-8791}" || echo 꺼짐) · 전화: $(phone_running && { [ -f "$READY" ] && echo "받는 중" || echo "준비 중"; } || echo 꺼짐)"
-    [ "$(pactl get-default-sink)" = walkie_speaker ] && [ "$(pactl get-default-source)" = walkie_mic ] \
-      || echo "참고: 기본 출력·입력이 워키 장치가 아니에요. Claude 음성과 이으려면 talk-to-genie all" ;;
+    echo "페이지: $(page_on && echo "켜짐 https://$IP:${GENIE_HTTPS_PORT:-8791}" || echo 꺼짐) · 전화: $(phone_running && { [ -f "$READY" ] && echo "받는 중" || echo "준비 중"; } || echo 꺼짐)" ;;
   *) sed -n '2,12p' "$0"; exit 1 ;;
 esac

@@ -9,7 +9,9 @@ description: Use a web browser (phone, tablet or another computer) as a Linux sp
 Linux sees an output device **Walkie Speaker** (`walkie_speaker`) and an input device **Walkie Mic** (`walkie_mic`).
 The browser page plays Walkie Speaker and sends its microphone to Walkie Mic over WebRTC. No app to install; the browser is enough.
 `/live` has devices of its own, **Live Speaker** (`live_speaker`) and **Live Mic** (`live_mic`): only the live model uses them. Phone calls use Walkie Speaker / Walkie Mic, like `/term`
-(Claude Code listens, the Stop hook answers), or the live devices if the user chose Live on `/phone/options` (same as `talk-to-genie phone mode live|walkie`; used from the next call; walkie-talkie while live is off). So `/live` plays the live model only, not other Linux sound (music, videos), and `/term` never starts a live conversation.
+(Claude Code listens, the Stop hook answers), or the live devices if the user chose Live on `/phone/options` (same as `talk-to-genie phone mode live|walkie`; used from the next call; walkie-talkie while live is off). `/term` never starts a live conversation.
+While a browser microphone or a call is connected, the server makes its devices the default output (and Walkie Mic the default input), so music and videos play there too; the one that connected last wins.
+The previous defaults come back about 5 s after the last one leaves (`default_audio.py`). `all` is only needed to keep the walkie devices as defaults without a connection.
 
 ## Commands
 

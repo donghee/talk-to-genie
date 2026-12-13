@@ -66,10 +66,16 @@ Open `http://<linux-ip>:8790` in a browser and tap the circle to listen.
 | `walkie_speaker` | null sink | Walkie Speaker | Output. Its monitor is streamed to the browser. |
 | `walkie_mic_sink` | null sink | Walkie Mic Sink | The browser's microphone is played into it. |
 | `walkie_mic` | remap source of `walkie_mic_sink.monitor` | Walkie Mic | Input that apps record from. |
-| `live_speaker` | null sink | Live Speaker | What the live model says. Only `/live` plays it. |
+| `live_speaker` | null sink | Live Speaker | What the live model says, and other sound while `/live` is connected. Only `/live` plays it. |
 | `live_mic` | null sink | Live Mic | What you say there. Only the live model listens to its monitor. |
 
 `/` and `/term` use the first three, `/live` the last two, phone calls the ones chosen on `/phone/options` (walkie-talkie by default), so a live conversation and Claude Code's voice input don't hear each other.
+
+While a browser microphone or a call is connected, its devices are the default ones: Walkie Speaker and Walkie Mic for `/`, `/term` and walkie-talkie calls (so Claude
+Code hears you), Live Speaker for `/live`. With both, the one that connected last. About five seconds after the last one leaves, the previous defaults come back
+(`default_audio.py`; off: `GENIE_AUTO_DEFAULT=0`). What `talk-to-genie all` sets stays until `local`.
+
+Other settings (environment variables): `GENIE_PORT` (8790, http), `GENIE_HTTPS_PORT` (8791), `GENIE_VOICE_TAP=0` (don't start Claude Code's voice input from the plain page).
 
 - They are not persistent: after a reboot or a PipeWire restart, run `talk-to-genie start` again (and `talk-to-genie all` if you want them as defaults).
 - `talk-to-genie stop` restores the saved defaults and unloads the modules.
