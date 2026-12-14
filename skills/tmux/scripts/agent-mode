@@ -22,6 +22,7 @@ conversation. A pane is only a view of a background session (`claude attach`), s
 """
 import fcntl, json, os, re, shlex, subprocess, sys, time
 from pathlib import Path
+from popup import above_prompt
 
 OLD = {"on": "float", "foreground": "float", "fg": "float", "off": "background", "bg": "background"}
 ROWS = 3                            # panes stacked on the right; the next ones start a new column to the left
@@ -82,7 +83,7 @@ def view():
         if l.startswith("1 "): out("tmux", "kill-pane", "-t", l.split()[1]); return "agent view closed"
     target = os.environ.get("TMUX_PANE", ""); size = out("tmux", "display-message", "-p", "-t", target, "#{window_width} #{window_height}").split()
     if len(size) != 2: return "no tmux window to show the agent view in"
-    W, H = map(int, size); w, h = max(40, W * 80 // 100), max(12, H * 75 // 100); w, h = min(w, W - 2), min(h, H - 2)
+    W, H = map(int, size); H = above_prompt(H); w, h = max(40, W * 80 // 100), max(12, H * 75 // 100); w, h = min(w, W - 2), min(h, H - 2)
     pane = out("tmux", "new-pane", "-t", target, "-x", str(w), "-y", str(h), "-X", str((W - w) // 2), "-Y", str((H - h) // 2), "-T", "claude agents", "-P", "-F", "#{pane_id}", "ANTHROPIC_API_KEY= claude agents")
     if not pane: return "could not open a floating pane (needs tmux 3.7 or newer)"
     out("tmux", "set-option", "-p", "-t", pane, "@agent_view", "1")
@@ -150,6 +151,7 @@ def show(how, id, name="", run=""):
     if id in now: return "" if now[id][1] == size[0] else f"its pane is in another window, {now[id][1]}"
     window, W, H = size[0], int(size[1]), int(size[2])
     run = run or f"ANTHROPIC_API_KEY= claude attach {shlex.quote(id)}; sleep 2"
+    full, H = H, above_prompt(H)      # floating panes leave the prompt free; split panes use the whole height
     used = {s for _, w, s in now.values() if w == window}; slot = next(i for i in range(len(used) + 1) if i not in used)
     w, h = max(50, W * 45 // 100), max(8, H // ROWS); w, h = min(w, W - 2), min(h, H - 2)
     cols = max(1, W // w); page, place = divmod(slot, ROWS * cols)      # when the window is full, the next page overlaps a little shifted
@@ -157,7 +159,7 @@ def show(how, id, name="", run=""):
     if os.environ.get("AGENT_MODE_LAYOUT") == "stack" or W < 100:      # like cards on a phone: each one covers the last but for its title
         w, h, step = min(W - 2, max(44, W * 60 // 100)), max(8, H * 60 // 100), slot % 6
         x, y = max(0, min(W - w, (W - w) // 2 + step * 3 - 6)), min(step * 2, max(0, H - h))
-    pane = split(target, [p for p, w, _ in now.values() if w == window], W, H, run) if how == "team" else ""
+    pane = split(target, [p for p, w, _ in now.values() if w == window], W, full, run) if how == "team" else ""
     if pane: out("tmux", "select-pane", "-T", name or id, "-t", pane)
     why = ""
     if not pane: pane, why = call("tmux", "new-pane", "-d", "-t", target, "-x", str(w), "-y", str(h), "-X", str(x), "-Y", str(y), "-T", name or id, "-P", "-F", "#{pane_id}", run)

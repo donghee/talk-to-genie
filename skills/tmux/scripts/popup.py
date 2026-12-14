@@ -8,12 +8,14 @@
   popup fit                                      put the popups of this window back to their size and place
 
 A popup takes the first free corner, has its title in the border (with the mouse: [x] closes it), leaves the keys to the pane below, and is
-fitted again when the window changes size. On a small screen, such as a phone, it spans the top with --small lines.
+fitted again when the window changes size. The lowest 8 lines of the window stay free for the prompt (POPUP_KEEP=N: another number). On a small screen, such as a phone, it spans the top with --small lines.
 imgcat, vidcat, pdfcat, webcat and talk-to-genie live show open their panes with this file too.
 """
 import argparse, contextlib, fcntl, os, shlex, subprocess, sys
 
 SMALL_W, SMALL_H = 100, 30      # 이보다 좁거나 낮으면 작은 화면으로 본다
+try: KEEP = max(0, int(os.environ.get("POPUP_KEEP", "8")))      # 창 아래쪽에서 비워 둘 줄 수. 프롬프트 입력창과 상태 줄이 있는 곳
+except ValueError: KEEP = 8
 HOOK = "window-resized[77]"
 BORDER = " #[bold]#{pane_title}#[default] #{?#{mouse},#[align=right]#[range=control|9][x]#[norange],}"
 
@@ -57,9 +59,12 @@ def window(target):
     return tuple(map(int, size)) if len(size) == 2 else die("not inside tmux" if not target else "no such tmux pane: " + target)
 
 
+def above_prompt(H): return H - min(KEEP, H // 3)      # 팝업이 쓸 수 있는 높이. 낮은 창에서는 덜 비운다
+
+
 def place(used, W, H, cols, rows, small, left):
     """이 창 크기에서의 (x, y, 안쪽 너비, 안쪽 높이). 자리가 모자라면 안 겹칠 때까지 줄인다. 그래도 없으면 첫 자리에 겹쳐 놓는다."""
-    phone = bool(small) and (W < SMALL_W or H < SMALL_H)
+    phone = bool(small) and (W < SMALL_W or H < SMALL_H); H = above_prompt(H)
     if phone: cols, rows = W - 2, small
     cols, rows = max(8, min(cols, W - (2 if phone else 4))), max(1, min(rows, H - (2 if phone else 4)))
     for part in ((1, 1), (1, 0.7), (0.8, 0.7), (0.8, 0.5), (0.6, 0.5), (0.6, 0.35), (0.45, 0.35)):
