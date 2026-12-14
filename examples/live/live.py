@@ -217,7 +217,7 @@ class Live:
             if j.how != "취소": raise
             j.task.uncancel()
             if self.ready.is_set() and self.session is session:
-                await session.send_tool_response(function_responses=[types.FunctionResponse(id=fc.id, name=fc.name, response={"result": "사용자가 취소했다", "scheduling": "SILENT"})])
+                await session.send_tool_response(function_responses=[types.FunctionResponse(id=fc.id, name=fc.name, response={"result": "사용자가 취소했다"}, scheduling="SILENT")])
         finally:
             j.end, j.how = j.end or time.monotonic(), j.how or "끝남"
             for old in [x for x in self.work if x.end][:-5]: self.work.remove(old)
@@ -246,9 +246,10 @@ class Live:
             log.error("tool failed %s: %s", fc.name, type(e).__name__); result = "실패했다"
         if j: j.end, j.how = time.monotonic(), j.how or "끝남"      # 답이 왔다. 전하기를 기다리는 동안은 취소할 일이 아니다
         if result is None:                # 앞 결과와 함께 이미 전했다
+            # scheduling 은 response 안이 아니라 FunctionResponse 의 칸에 넣는다: 안에 넣으면 무시되어, 묶인 일의 수만큼 같은 말을 되풀이한다 (2026-12-14 gemini-4-live 로 확인)
             if self.ready.is_set() and self.session is session:
                 await session.send_tool_response(function_responses=[types.FunctionResponse(
-                    id=fc.id, name=fc.name, response={"result": "앞서 전한 답에 함께 들어 있다", "scheduling": "SILENT"})])
+                    id=fc.id, name=fc.name, response={"result": "앞서 전한 답에 함께 들어 있다"}, scheduling="SILENT")])
             return
         async with self.tell:             # 결과가 여럿이면 하나씩 전한다
             for n in range(3):
@@ -258,7 +259,7 @@ class Live:
                 before = self.words
                 if n == 0 and self.session is session:
                     await session.send_tool_response(function_responses=[types.FunctionResponse(
-                        id=fc.id, name=fc.name, response={"result": result, "scheduling": "WHEN_IDLE"})])
+                        id=fc.id, name=fc.name, response={"result": result}, scheduling="WHEN_IDLE")])
                     if "flash" in MODEL: continue      # 플래시는 도구의 결과만으로는 말을 꺼내지 않는다. 바로 글로도 전한다
                 else:
                     await self.session.send_realtime_input(text=f"(앞서 맡긴 {fc.name} 의 결과다. 아직 안 전했으면 사용자에게 전해라)\n{result}")

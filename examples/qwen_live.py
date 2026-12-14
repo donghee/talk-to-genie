@@ -59,7 +59,7 @@ class Session:
     async def send_tool_response(self, function_responses):
         for r in function_responses:
             out = str((r.response or {}).get("result", ""))
-            if (r.response or {}).get("scheduling") == "SILENT": out += " (이미 말했으니 다시 말하지 마라)"
+            if r.scheduling == "SILENT": out += " (이미 말했으니 다시 말하지 마라)"
             if r.id.startswith("delegation:"): await self.send("session.commentary.append", delegation_id=r.id[11:], content=out)
             else: await self.send("session.item.create", item={"type": "function_call_output", "call_id": r.id, "output": json.dumps({"result": out}, ensure_ascii=False)})
 
@@ -108,7 +108,7 @@ class Turns(Session):
         for r in function_responses:
             d = r.response or {}
             await self.send("conversation.item.create", item={"type": "function_call_output", "call_id": r.id, "output": json.dumps({"result": str(d.get("result", ""))}, ensure_ascii=False)})
-            if d.get("scheduling") != "SILENT": await self.respond()
+            if r.scheduling != "SILENT": await self.respond()
 
     async def receive(self):
         async for raw in self.ws:

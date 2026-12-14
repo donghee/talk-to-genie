@@ -18,7 +18,7 @@ harness.run = live.run = run; harness.pane = what; live.Live.quiet = lambda self
 K = harness.kinds()[0]; K.working, K.session = working, session
 K.answer = lambda self, s, mark: next((a for t, a in answers.items() if any(k.startswith(f"{mark} {t}") for k in keys)), "")
 class Session:
-    async def send_tool_response(self, function_responses): r = function_responses[0]; sent.append((r.name, r.response["result"], r.response.get("scheduling"))); L.words += 99
+    async def send_tool_response(self, function_responses): r = function_responses[0]; sent.append((r.name, r.response["result"], r.scheduling)); L.words += 99
     async def send_realtime_input(self, text): sent.append(("text", text, "")); L.words += 99
 class Quick:
     cwd = None
@@ -43,6 +43,10 @@ async def main():
     res["섞여 있으면 멈추지 않고 그것만 그만두라고 전한다"] = "Escape" not in keys and m[1] in said and m[0] not in said and "하나" in t.split("하고 있는 일")[1]
     t = await now("cancel_job", numbers="4"); res["빠른 일꾼의 일은 바로 멈춘다"] = "quick stopped" in keys and "Escape" not in keys
     answers["하나"] = "하나의 답"; busy = False; await asyncio.sleep(2); res["남은 일의 답은 그대로 전한다"] = any(n == "ask_claude" and "하나의 답" in r for n, r, _ in sent)
+    n = len(sent); keys.clear(); answers.clear(); busy = True
+    for t in ("가", "나", "다"): call("ask_claude", task=t)
+    await asyncio.sleep(4); answers.update(dict.fromkeys("가나다", "한꺼번에 한 답")); busy = False; await asyncio.sleep(2); got = [s for *_, s in sent[n:]]
+    res["한 답으로 함께 끝난 일은 한 번만 말하게 한다"] = sorted(got) == ["SILENT", "SILENT", "WHEN_IDLE"]
     busy = True; keys.clear(); answers.clear(); call("ask_claude", task="넷"); await asyncio.sleep(2); await now("cancel_job", numbers="all")
     res["사용자가 직접 시킨 일이 돌고 있으면 Escape 를 누르지 않는다"] = "Escape" not in keys and any("cancelled" in k for k in keys)
     async def menu(t): return " Do you want to proceed?\n ❯ 1. Yes\n   2. No"
