@@ -22,6 +22,7 @@ Needs what talk-to-genie term needs, plus `GEMINI_API_KEY`, looked up in this or
 talk-to-genie live            # in the Claude Code or Pi pane (or: talk-to-genie live start <tmux target>); prints the address
 talk-to-genie live status
 talk-to-genie live log        # follow the conversation as text
+talk-to-genie live show       # the conversation in a floating pane at the top right of this tmux window (close: live hide; on and off: live toggle). It opens by itself with live; GENIE_LIVE_SHOW=0 if you do not want it. On a small screen it is 5 lines at the top
 talk-to-genie live stop       # back to Claude Code's own voice input
 ```
 

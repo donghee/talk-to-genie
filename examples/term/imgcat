@@ -10,6 +10,7 @@ Documents are handed to pdfcat; videos, animated GIFs and URLs to vidcat. A numb
 Exits 3 if no attached terminal can show pictures (text works in any terminal).
 """
 import os, time
+import popup
 from termpic import background, cli, die, DOCS, HERE, run, size, start, stop, tmux, Show
 
 SHEET = 20      # 한 장에 모으는 그림 수
@@ -41,8 +42,7 @@ def pager(o, path, what):
     W, H = map(int, (tmux("display-message", "-p", "-t", t, "#{window_width} #{window_height}") or die("tmux is not running")).split())
     w = max(20, min(110, W * 6 // 10)); h = max(5, min(o.rows or H - 6, H - 4)); what = "markdown" if path.lower().endswith((".md", ".markdown")) else what
     sh = [*(["timeout", "--foreground", "%g" % o.time] if o.time else []), "sh", "-c", "{ %s; } | LESS= less -R -c -~ -P '%s'" % (PAGER[what], "q\\: close  %pB\\%"), "imgcat", os.path.abspath(path), str(w - 2)]
-    where = ["split-window", "-v", "-b", "-f", "-l", str(h)] if o.split else ["new-pane", "-x", str(w + 2), "-y", str(h + 2), "-X", str(1 if o.left else W - w - 3), "-Y", "1"]
-    pane = tmux(*where, "-d", "-t", t, "-P", "-F", "#{pane_id}", *sh) or die("could not open a tmux pane (try --split)")
+    pane = popup.open_popup("imgcat", sh, os.path.basename(path), w, h, left=o.left, split=o.split, target=t)
     tmux("set-option", "-p", "-t", pane, "@termpic", "imgcat"); print("imgcat: showing %s as text. Stop: q in the pane, or imgcat close" % os.path.basename(path))
 
 

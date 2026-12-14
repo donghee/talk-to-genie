@@ -165,6 +165,17 @@ Four tools with the same shape: `X [open] WHAT`, `X close`, `X help`. They retur
 ./webcat news.hada.io && ./webcat scroll
 ```
 
+All of them, and `talk-to-genie live show`, open their panes with `popup`, which you can use for your own programs too:
+
+```bash
+./popup open build --title "Build log" --cols 80 --rows 20 -- tail -F build.log
+./popup toggle build -- tail -F build.log      # close it if it is open
+./popup close build                            # or: ./popup close --all · ./popup list · ./popup help
+```
+
+One popup per name. It takes the first free corner, shrinks rather than cover another one, has its title in the border, and is fitted again when the window changes size
+(on a phone: across the top, `--small N` lines).
+
 Text opens in an ordinary floating pane, so any terminal shows it. Pictures and videos go to
 **every terminal attached to tmux that can draw them**: talk-to-genie term browsers (xterm.js), kitty and ghostty, also
 over ssh. tmux tells them apart by `#{client_termtype}`. Terminals without a key press for an hour are left out (`--all` includes them,

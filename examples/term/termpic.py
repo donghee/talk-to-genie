@@ -4,6 +4,7 @@ that can show them.
 A frame goes straight to each terminal's tty with the Kitty graphics protocol. tmux only provides the empty pane.
 """
 import argparse, base64, fcntl, os, re, signal, struct, subprocess, sys, tempfile, termios, threading, time
+import popup
 
 NAME = os.path.basename(sys.argv[0])
 HERE = os.path.dirname(os.path.realpath(__file__))
@@ -156,12 +157,7 @@ class Pane:
     def __init__(self, rows, tty, aspect, split, left):
         t = os.environ.get("TMUX_PANE") or tmux("display-message", "-p", "-c", tty, "#{pane_id}"); W, H = map(int, tmux("display-message", "-p", "-t", t, "#{window_width} #{window_height}").split())
         cw, ch = cell(tty); rows = max(3, min(rows, H - 4)); cols = min(W - 4, round(rows * ch * aspect / cw)); rows = max(3, min(rows, round(cols * cw / aspect / ch)))
-        # 다른 그림 칸과 겹치지 않는 첫 자리: 오른쪽 위, 왼쪽 위, 오른쪽 아래, 왼쪽 아래. 없으면 원래 자리
-        used = [list(map(int, f[:4])) for l in tmux("list-panes", "-t", t, "-F", "#{pane_left} #{pane_top} #{pane_width} #{pane_height} #{@termpic}").splitlines() if len(f := l.split()) == 5]
-        r, b = W - cols - 3, H - rows - 3; spots = [(r, 1), (1, 1), (r, b), (1, b)]; spots = [spots[1], spots[0], *spots[2:]] if left else spots
-        x, y = next((p for p in spots if all(p[0] + cols + 2 < u[0] or u[0] + u[2] < p[0] or p[1] + rows + 2 < u[1] or u[1] + u[3] < p[1] for u in used)), spots[0])
-        where = ["split-window", "-v", "-b", "-f", "-l", str(rows)] if split else ["new-pane", "-x", str(cols + 2), "-y", str(rows + 2), "-X", str(x), "-Y", str(y)]      # 2: 테두리
-        self.id = tmux(*where, "-E", "-d", "-t", t, "-P", "-F", "#{pane_id}") or die("could not open a tmux pane (try --split)")      # -E: 프로그램이 없는 빈 칸. 키를 쳐도 아무 일도 없다
+        self.id = popup.open_popup(NAME, None, NAME, cols, rows, left=left, split=split, target=t, keep=True, resize=False)      # 프로그램이 없는 빈 칸. 키를 쳐도 아무 일도 없다
         tmux("set-option", "-p", "-t", self.id, "@termpic", NAME); self.where = {}; self.look()
 
     def look(self):
