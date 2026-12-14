@@ -10,7 +10,7 @@
 
 누가 마이크를 이었을 때만 라이브 모델에 접속한다. 사용법은 README.md.
 """
-import asyncio, json, logging, os, re, signal, sys, time
+import asyncio, json, logging, math, os, re, signal, sys, time
 from array import array
 from pathlib import Path
 from google.genai import types
@@ -27,7 +27,7 @@ VOICE = E("VOICE", "Kore")
 MIC_SINK = E("MIC_SINK", "live_mic")      # /live 페이지가 마이크 소리를 트는 곳. 여기에 소리를 트는 프로그램이 있으면 누가 이어진 것이다
 SPEAKER = E("SPEAKER", "live_speaker")
 INTERRUPT = E("INTERRUPT", "") == "1"         # 1 이면 끼어들 때 말을 멈춘다. 기본은 끝까지 말한다: 그동안 사용자가 한 말은 모델이 못 듣는다(2026-12-13 gemini-4-live 로 확인). Qwen 에는 안 통한다
-STOP = E("STOP", "1") == "1" and not INTERRUPT and not MODEL.startswith("qwen")      # 말하는 동안 "그만", "멈춰"에만 멈춘다 (stopword.py). 0 이면 끈다
+STOP = E("STOP", "1") == "1" and not INTERRUPT and not MODEL.startswith("qwen")      # 말하는 동안 "그만", "멈춰", "잠깐(만)"에만 멈춘다 (stopword.py). 0 이면 끈다
 QUICK_STYLE = """실시간 통화 중에 맡긴 일이다. 답을 두 부분으로 쓰고, 사이에 --- 만 있는 줄을 하나 둔다.
 앞: 그대로 말로 전할 두세 문장. 목록, 주소, 표는 쓰지 않는다.
 뒤: 화면에 보여 줄 자세한 내용. 여러 가지를 찾았으면 번호를 붙여 하나씩 쓰고 날짜와 출처 주소를 붙인다."""      # ask_quick 의 답
@@ -167,7 +167,7 @@ class Live:
         self.ended, self.calls = 0.0, set()
         self.session, self.ready, self.handle, self.jobs, self.said = None, asyncio.Event(), None, set(), {"나": "", "지니": ""}
         self.prompt = PROMPT.read_text()      # 파일이 없으면 켤 때 바로 안다
-        self.stop, self.heard, self.talking = None, asyncio.Queue(50), 0.0      # 멈추는 말을 듣는 것, 거기 줄 소리, 지니가 마지막으로 말한 때
+        self.stop, self.heard, self.talking, self.stops = None, asyncio.Queue(50), 0.0, []      # 멈추는 말을 듣는 것, 거기 줄 소리, 지니가 마지막으로 말한 때, 하네스에게 아직 안 알린 멈춤
         self.tell, self.words, self.loud, self.wrote = asyncio.Lock(), 0, 0.0, 0.0      # 지니가 말한 글자 수, 사용자 소리·말이 마지막으로 있던 때
 
     def config(self):
@@ -226,7 +226,7 @@ class Live:
         args = fc.args or {}
         try:
             await self.pick()
-            if fc.name == "ask_claude": result = await self.agent.ask(args.get("task", ""), j)
+            if fc.name == "ask_claude": result = await self.agent.ask(self.with_stops(args.get("task", "")), j)
             elif fc.name == "list_jobs": result = self.listing()
             elif fc.name == "cancel_job": result = await self.cancel(args.get("numbers", ""))
             elif fc.name == "ask_quick":
@@ -235,7 +235,7 @@ class Live:
                 if a.kind == "ANSWER":
                     self.job(self.agent.show(args.get("task", ""), a.detail, parallel.OUT))
                     result = f"끝났다. 자세한 내용은 터미널의 {self.agent.name} 창에도 나온다. 답:\n" + a.spoken
-                else: j.kind = "ask_claude"; result = await self.agent.ask(args.get("task", ""), j)      # 못 하는 일은 터미널의 하네스에게
+                else: j.kind = "ask_claude"; result = await self.agent.ask(self.with_stops(args.get("task", "")), j)      # 못 하는 일은 터미널의 하네스에게
             elif fc.name == "read_terminal": result = (await harness.screen(TARGET))[-4000:]
             elif fc.name == "press_key" and args.get("key") in KEYS:
                 log.info("key pressed: %s", args["key"])
@@ -285,15 +285,38 @@ class Live:
             self.stop = await asyncio.to_thread(stopword.StopWord); log.info("stop words ready")
         except Exception as e: log.warning("no stop words: %s %s", type(e).__name__, str(e)[:150])      # 없어도 대화는 된다
 
+    async def show_stop(self, word):
+        """멈춘 것을 터미널에도 보인다: 그 창을 보고 있는 tmux 화면의 알림 줄에 4초. 창에는 입력하지 않는다(하던 일이 끊긴다)."""
+        self.stops.append(f'{time.strftime("%H:%M:%S")} "{word}"'); del self.stops[:-5]
+        for l in (await run("tmux", "list-clients", "-F", "#{client_name} #{pane_id}")).splitlines():
+            client, _, pane = l.rpartition(" ")
+            if pane == TARGET: await run("tmux", "display-message", "-c", client, "-d", "4000", "-l", f'Genie stopped: "{word}"')
+
+    def with_stops(self, task):
+        """지난 일 뒤에 멈춘 것을 다음 일에 붙여 하네스의 대화 기록에도 남긴다."""
+        if not task.strip() or not self.stops: return task
+        note = ", ".join(self.stops); self.stops.clear()
+        return f"{task} (For the record, nothing to do: the user stopped Genie at {note}.)"
+
     async def watch(self, session):
         """지니가 말하는 동안 멈추라는 말이 들리면 그 답을 끊는다. 다른 말에는 아무것도 하지 않는다."""
+        db = lambda v: f"{20 * math.log10(max(v, 1) / 32768):.0f} dB"      # 마이크 소리의 크기. 말소리는 보통 -35 dB 보다 크다
+        began, peak, top, n, first = None, 0, 0, 0, None      # 지니가 말하기 시작한 때, 이번 말의 크기, 그동안 가장 큰 소리, 들은 말의 수, 이번 말의 글이 처음 나온 때
         while True:
-            pcm = await self.heard.get()
-            got = self.stop.reset() if pcm is None else await asyncio.to_thread(self.stop.feed, pcm)
-            if got is not True:
-                if got: log.info("heard while speaking, not a stop word: %s", got)      # 안 멈췄을 때 무엇으로 들었는지 알 수 있게
-                continue
-            log.info("stopped by the user"); self.player.mute = True; self.player.clear()
+            pcm = await self.heard.get(); now = time.monotonic()
+            if pcm is None:      # 지니의 말이 끝났다
+                got = self.stop.reset()
+                if began: log.info("stop words: Genie spoke %.0f s, mic peak %s, heard %d%s", now - began, db(top), n, f", last one too late: {got}" if got else "")
+                began, peak, top, n, first = None, 0, 0, 0, None; continue
+            if not began: began = now; log.info("stop words: listening while Genie speaks")
+            loud = max(map(abs, array("h", pcm))); peak, top = max(peak, loud), max(top, loud)
+            got = await asyncio.to_thread(self.stop.feed, pcm)
+            if self.stop.text and first is None: first = now
+            if got is False: continue
+            took, level = now - (first or now), db(peak); peak, first, n = 0, None, n + 1
+            if got is not True: log.info('stop words: heard "%s", not a stop word, mic %s', got, level); continue
+            log.info('stop words: heard "%s", STOP %.1f s after the first sound, mic %s, dropped %.1f s of speech', self.stop.word, took, level, len(self.player.buf) / 48000)
+            self.player.mute = True; self.player.clear(); self.job(self.show_stop(self.stop.word))
             # 소리만 버리면 모델은 뒤에서 계속 말하느라 다음 말을 못 듣는다. 이 글이 하던 답을 바로 끝낸다
             await session.send_client_content(turns={"role": "user", "parts": [{"text": "(사용자가 그만하라고 했다. '네.'라고만 말하고 다음 말을 기다려라)"}]}, turn_complete=True)
 
@@ -305,7 +328,7 @@ class Live:
         if now - self.talking < 1: item = pcm
         elif self.stop.fresh: return
         else: item = None
-        if self.heard.full(): self.heard.get_nowait()      # 밀리면 오래된 것부터 버린다
+        if self.heard.full(): self.heard.get_nowait(); log.warning("stop words: too slow, dropped 40 ms")      # 밀리면 오래된 것부터 버린다
         self.heard.put_nowait(item)
 
     async def listen(self, session):

@@ -28,7 +28,7 @@ PHONE_PAGE = (phone.PAGE.replace("fetch('/phone',", "fetch('/phone/status',")   
 assert all(x in PHONE_PAGE for x in ("/phone/status", 'id="o"', "#o{"))
 
 HINT = "<b>Speak after the rising chime.</b> It is not always listening."
-LIVE_HINT = """<span id="lh"><b>Just talk.</b> Say “그만” or “멈춰” to stop the answer.</span>
+LIVE_HINT = """<span id="lh"><b>Just talk.</b> Say “그만”, “멈춰” or “잠깐만” to stop the answer.</span>
 <span id="lw">Tap the circle to talk here.</span>
 <span id="lq"><a id="lp" hidden></a> <a href="/phone/options" target="_blank">Phone options</a></span>"""      # 새 탭: 이 탭에서 하던 대화가 끊기지 않게
 LIVE_CSS = """#n span{display:block}#lw,#lq{font-size:.82rem;color:#999}#lw{margin:.2rem 0 .4rem}#lq a{color:#8ab4f8}
