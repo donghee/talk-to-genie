@@ -148,6 +148,13 @@ Off: `GENIE_TERM_VOICE_TAP=0`; another script: `GENIE_TERM_VOICE_TAP=<path>`.
 
 ## Files, pictures and videos in the terminal
 
+These tools are in the `tmux` skill, [`skills/tmux`](../../skills/tmux). To install it, from the top of this repository:
+
+```bash
+ln -s "$PWD/skills/tmux" ~/.claude/skills/tmux      # if you don't have a tmux skill yet
+export PATH="$HOME/.claude/skills/tmux/scripts:$PATH"
+```
+
 Four tools with the same shape: `X [open] WHAT`, `X close`, `X help`. They return at once (`--wait`: stay until it is closed) and share
 `--rows N`, `--left`, `--split`, `--browser`, `--all`, `--to TTY`. A new pane takes a free corner if another picture is in its place.
 
@@ -159,18 +166,18 @@ Four tools with the same shape: `X [open] WHAT`, `X close`, `X help`. They retur
 | `webcat` | Chrome through bsk (browser-skill) | `list`, `click N\|TEXT`, `scroll`, `back`, `--scope NAME`, `--every SEC` |
 
 ```bash
-./imgcat ~/Downloads/*.png
-./vidcat https://youtu.be/... --start 60
-./pdfcat report.pdf && ./pdfcat next
-./webcat news.hada.io && ./webcat scroll
+imgcat ~/Downloads/*.png
+vidcat https://youtu.be/... --start 60
+pdfcat report.pdf && pdfcat next
+webcat news.hada.io && webcat scroll
 ```
 
 All of them, and `talk-to-genie live show`, open their panes with `popup`, which you can use for your own programs too:
 
 ```bash
-./popup open build --title "Build log" --cols 80 --rows 20 -- tail -F build.log
-./popup toggle build -- tail -F build.log      # close it if it is open
-./popup close build                            # or: ./popup close --all · ./popup list · ./popup help
+popup open build --title "Build log" --cols 80 --rows 20 -- tail -F build.log
+popup toggle build -- tail -F build.log      # close it if it is open
+popup close build                            # or: popup close --all · popup list · popup help
 ```
 
 One popup per name. It takes the first free corner, shrinks rather than cover another one, has its title in the border, and is fitted again when the window changes size

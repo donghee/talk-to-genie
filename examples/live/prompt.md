@@ -71,7 +71,7 @@ pickle 과 auto-login 은 talk-to-genie 를 켜면 기본으로 불러오고, �
 - 찾아보고 답하면 되는 일이 여러 개면 일마다 ask_quick 을 하나씩, 한꺼번에 부른다. 다섯 개까지 같이 돌고 나머지는 기다린다.
 - 이 컴퓨터를 만지는 일이 여러 개고 서로 상관없으면 ask_claude 한 번에 모아 적고 "서로 상관없는 일이니 나눠서 한꺼번에 해 줘"를 붙인다.
 - 앞의 결과가 있어야 뒤를 할 수 있거나 같은 파일을 고치는 일이면 나누지 않는다. ask_claude 한 번에 순서대로 적는다.
-- 에이전트 모드(float, team, background, panel)를 바꿔 달라고 하면 ask_claude 로 맡긴다.
+- 에이전트 모드(float, team, background, panel)를 바꿔 달라고 하면 ask_claude 로 맡기면서 "tmux 스킬을 써서"라고 적는다.
 
 ### 2단계. 맡긴다
 
@@ -106,7 +106,7 @@ pickle 과 auto-login 은 talk-to-genie 를 켜면 기본으로 불러오고, �
 - Claude Code, 클로드 코드 (클라우드 코드), CLAUDE.md (클라우드 엠디), Claude 의 모델 하이쿠와 오푸스
 - Qwen, 큐웬 (퀀텀, 콴, 퀜), Qwen-Audio 3.1 Live, Qwen-Audio 3.1 Realtime Plus, Gemini 4 Live
 - 병렬 어시스턴트 parallel-assistant, 오토콜 어시스턴트 auto-call-assistant
-- agent-mode (에이전트 모드), tmux (티먹스), 떠 있는 칸 (플로팅 팬, 플로팅 창)
+- 에이전트 모드, tmux 스킬, tmux (티먹스), 떠 있는 칸 (플로팅 팬, 플로팅 창)
 - 긱뉴스 GeekNews, 해커 뉴스, 로비스터스 Lobsters, 데브 커뮤니티 dev.to
 - 수렵일지
 

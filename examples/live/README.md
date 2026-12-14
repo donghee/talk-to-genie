@@ -72,7 +72,7 @@ skills when a job needs them.
 | `session()`, `records()` | `~/.claude/projects/*/ID.jsonl` | `~/.pi/agent/sessions/*/*.jsonl` |
 | `fresh()`: a new conversation that has no file yet | not needed | after `/new`, the line below the input box shows no tokens |
 | a job typed while it works (`ENTER`) | `Enter`: Claude Code decides when to look at it | `M-Enter`: after the work at hand |
-| agent mode (float, team …) | the `agent-mode` skill | none |
+| agent mode (float, team …) | the `tmux` skill (`/tmux`) | none |
 | `said()`: its words in one record | `text`, `tool_use` | `text`, `toolCall` |
 
 To add one, write such a file and put it in `kinds()` in `harness.py`. `python3 harness.py PANE` tells what runs in a pane, `python3 test_harness.py` checks

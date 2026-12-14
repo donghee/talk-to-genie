@@ -7,7 +7,8 @@ from pathlib import Path
 
 LIMIT = 600                                              # 하나를 기다리는 시간(초)
 KEEP = 10                                                # claude agents 에 남겨 두는 끝난 일의 수
-AGENT_MODE = Path.home() / ".claude/skills/agent-mode/scripts/agent-mode"      # 칸을 여는 스킬. 없으면 칸 없이 한다
+AGENT_MODE = Path.home() / ".claude/skills/tmux/scripts/agent-mode"      # 칸을 여는 tmux 스킬. 설치하지 않았으면 이 저장소의 사본으로
+if not AGENT_MODE.exists(): AGENT_MODE = Path(__file__).resolve().parents[2] / "skills/tmux/scripts/agent-mode"
 AGENTS_MD = Path(__file__).resolve().parents[2] / "AGENTS.md"                    # 짧은 규칙. 일꾼 Pi 는 늘 이것을 갖고 시작한다
 CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")      # 웹에서 온 글이 터미널을 건드리지 못하게 뺀다
 log = logging.getLogger("live")

@@ -1,0 +1,301 @@
+#!/usr/bin/env python3
+"""agent-mode: where Claude Code's agents run and are shown.
+
+  agent-mode panel                  Claude Code as it is: Claude's own Agent tool, in the subagent panel below the prompt. How every conversation starts
+  agent-mode float        (on)      background sessions, each shown in a floating tmux pane
+  agent-mode team                   the same, side by side like Claude Code's teammate mode: this pane left, the agents in split panes on the right
+  agent-mode background   (off)     background sessions, not shown: see them with `claude agents`
+  agent-mode view                   open or close Claude Code's agent view (`claude agents`) in a floating pane
+
+Nothing is stored: these open or close the panes of the agents working now, and say how to start the next ones. Claude keeps to that in this
+conversation. A pane is only a view of a background session (`claude attach`), so switching never stops the work.
+
+  agent-mode last [N]            show the last answer (the last N) again in the conversation
+  agent-mode stop [NAME]         stop the working agents started here (those whose name or id has NAME in it)
+  agent-mode clean               remove the finished agents started here from `claude agents`; their answers stay
+                                 (here: in this conversation; from a plain terminal: in any conversation)
+  agent-mode status              the id of this tmux window, open panes, working agents
+  agent-mode run float|team|background [claude options] -- PROMPT    start an agent; prints its id
+  agent-mode wait ID...          wait until they are done, print the answers, close their panes; `hook` shows them to the user
+  AGENT_MODE_LAYOUT=stack agent-mode run float ...    overlapping like cards on a phone, not side by side (always so in a window under 100 columns)
+  agent-mode show float|team ID  open a pane for a running agent
+"""
+import fcntl, json, os, re, shlex, subprocess, sys, time
+from pathlib import Path
+
+OLD = {"on": "float", "foreground": "float", "fg": "float", "off": "background", "bg": "background"}
+ROWS = 3                            # panes stacked on the right; the next ones start a new column to the left
+SAVED = Path.home() / ".local/share/agent-mode"      # the answers, and those not shown yet (pending-SESSION.md)
+EVENTS = SAVED / "events"             # ID.json: written by the hooks of an agent the moment it is done
+MINE = SAVED / "started"            # "ID SESSION" of each agent started with `run`, SESSION being the conversation that started it
+HERE = os.environ.get("CLAUDE_CODE_SESSION_ID", "")      # this conversation; "" in a plain terminal, which sees those of all conversations
+FOUND = Path.home() / ".local/share/parallel-assistant"      # answers to lookups from a live call (talk-to-genie)
+LOOK = 5                            # seconds between looks at `claude agents` while waiting, for agents that could not report (killed, waiting for a permission)
+GIVE_UP = 600                       # seconds `wait` goes on while `claude agents` can't be read at all
+SHOWN_MAX = 8000                    # longer results are cut in the conversation, with the name of the full file
+ENV = {**os.environ, "ANTHROPIC_API_KEY": ""}      # a key there would be billed instead of the claude.ai login
+
+class Unknown(Exception):
+    """`claude agents` could not be read. That is not the same as "no agents"."""
+
+def call(*cmd):
+    """(output, "") or ("", why it failed)"""
+    try: p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, env=ENV, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e: return "", str(e)
+    if p.returncode == 0: return p.stdout.strip(), ""
+    return "", " ".join((p.stderr.strip() or p.stdout.strip() or f"exit {p.returncode}").split())[:200]
+
+def out(*cmd): return call(*cmd)[0]
+
+def here():
+    """The panes of this conversation's agents in this tmux window: another conversation may show its own."""
+    w, ids = out("tmux", "display-message", "-p", "-t", os.environ.get("TMUX_PANE", ""), "#{window_id}"), started()
+    return [id for id, (_, window, _) in panes().items() if window == w and id in ids]
+
+def agents():
+    """{id: agent} of all background sessions, also those of other conversations. Raises Unknown."""
+    text, why = call("claude", "agents", "--json", "--all")
+    if why: raise Unknown(why)
+    try: return {a["id"]: a for a in json.loads(text) if a.get("kind") == "background" and a.get("id")}
+    except (ValueError, TypeError, AttributeError): raise Unknown("unexpected output of `claude agents --json`") from None
+
+def panes():
+    """{agent id: (pane, window, slot)} of the panes opened here; they are marked with a tmux option, so no state file is needed."""
+    rows = (l.split() for l in out("tmux", "list-panes", "-a", "-F", "#{pane_id} #{window_id} #{@agent_pane_slot} #{@agent_pane}").splitlines())
+    return {r[3]: (r[0], r[1], int(r[2])) for r in rows if len(r) == 4}
+
+def split(target, mine, W, H, run):
+    """A split pane like a teammate's: the first one takes the right side (below, in a narrow window), the others share it evenly. "" if there is no room."""
+    flat = out("tmux", "list-panes", "-t", target, "-f", "#{?pane_floating_flag,0,1}", "-F", "#{pane_id}").split()
+    mine = [p for p in flat if p in mine]; wide, n = W >= 100, len(mine) + 1
+    if (H if wide else H * 60 // 100) // n < 7: return ""
+    new = ["-d", "-P", "-F", "#{pane_id}"]
+    if not mine: return out("tmux", "split-window", "-h" if wide else "-v", "-l", "65%" if wide else "60%", "-t", target, *new, run)
+    pane = out("tmux", "split-window", "-v", "-t", mine[-1], *new, run)
+    if pane:
+        for p in [*mine, pane][:-1]: out("tmux", "resize-pane", "-t", p, "-y", str((H if wide else H * 60 // 100) // n - 1))
+    return pane
+
+def view():
+    """Claude Code's own agent view in a floating pane. Again: close it."""
+    for l in out("tmux", "list-panes", "-a", "-F", "#{@agent_view} #{pane_id}").splitlines():
+        if l.startswith("1 "): out("tmux", "kill-pane", "-t", l.split()[1]); return "agent view closed"
+    target = os.environ.get("TMUX_PANE", ""); size = out("tmux", "display-message", "-p", "-t", target, "#{window_width} #{window_height}").split()
+    if len(size) != 2: return "no tmux window to show the agent view in"
+    W, H = map(int, size); w, h = max(40, W * 80 // 100), max(12, H * 75 // 100); w, h = min(w, W - 2), min(h, H - 2)
+    pane = out("tmux", "new-pane", "-t", target, "-x", str(w), "-y", str(h), "-X", str((W - w) // 2), "-Y", str((H - h) // 2), "-T", "claude agents", "-P", "-F", "#{pane_id}", "ANTHROPIC_API_KEY= claude agents")
+    if not pane: return "could not open a floating pane (needs tmux 3.7 or newer)"
+    out("tmux", "set-option", "-p", "-t", pane, "@agent_view", "1")
+    return f"agent view open in pane {pane} (Enter: open, Space: peek, ?: keys; run `agent-mode view` again to close it)"
+
+def locked(name):
+    SAVED.mkdir(parents=True, exist_ok=True); f = open(SAVED / name, "w"); fcntl.flock(f, fcntl.LOCK_EX); return f      # until it is closed
+
+def records():
+    """[(id, conversation)] of everything started with `run`. Lines without a conversation are from before it was noted."""
+    try: return [(l.split() + [""])[:2] for l in MINE.read_text().splitlines() if l.strip()]
+    except FileNotFoundError: return []
+
+def started(): return {id for id, sid in records() if not HERE or sid == HERE}
+
+def record(id):
+    with locked("started.lock"), open(MINE, "a") as o: o.write(f"{id} {HERE}".strip() + "\n")
+
+def forget(ids):
+    with locked("started.lock"):
+        tmp = MINE.with_suffix(".tmp"); tmp.write_text("".join(f"{i} {sid}".strip() + "\n" for i, sid in records() if i not in ids)); tmp.replace(MINE)
+
+def mine():
+    """{id: agent} of those started in this conversation. Raises Unknown."""
+    ids = started(); return {k: a for k, a in agents().items() if k in ids}
+
+def busy(found): return {k: a for k, a in found.items() if a.get("pid") and a.get("status") == "busy"}
+
+def last(n):
+    files = sorted([*SAVED.glob("2*.md"), *FOUND.glob("*.md")], key=lambda f: f.stat().st_mtime)[-n:]
+    if not files: return "no answers yet"
+    text = [f.read_text(errors="replace").strip() for f in files]
+    if queue("\n\n".join(x if len(x) <= SHOWN_MAX else f"{x[:SHOWN_MAX]}\n… {f}" for x, f in zip(text, files))): return f"last {len(files)}: shown to the user below, by a hook. Don't repeat it."
+    return "\n\n".join(text)
+
+def stop(word=""):
+    """(what happened, whether all of it worked)"""
+    hit = {k: a for k, a in mine().items() if a.get("pid") and a.get("status") != "idle" and word.lower() in (k + " " + a.get("name", "")).lower()}
+    bad = {}
+    for id in hit:
+        if why := call("claude", "stop", id)[1]: bad[id] = why
+        else: hide(id)
+    return (f"stopped {len(hit) - len(bad)}" + "".join(f"\n  {k} {a.get('name', '')}" for k, a in hit.items() if k not in bad)
+            + "".join(f"\nnot stopped: {k} {hit[k].get('name', '')} ({why})" for k, why in bad.items())), not bad
+
+def clean():
+    """(what happened, whether all of it worked)"""
+    known = {id for id, _ in records()}; found = mine(); bad = {}
+    for id in [k for k, a in found.items() if not a.get("pid") or (a.get("status") == "idle" and a.get("state") == "done")]:
+        if why := call("claude", "rm", id)[1]: bad[id] = why
+        else: hide(id)
+    try: now = agents()
+    except Unknown as e: return f"removed some or all of {len(found)}, not checked: `claude agents` can't be read ({e})", False
+    forget(known - set(now))      # only those that a successful look no longer shows
+    return (f"removed {len([k for k in found if k not in now])}, {len([k for k in found if k in now])} left"
+            + "".join(f"\nnot removed: {k} ({why})" for k, why in bad.items())), not bad
+
+def show(how, id, name="", run=""):
+    """Open a pane for an agent, or for what the shell command `run` shows. "", or why it has none here."""
+    lock = locked("lock")      # agents started together must not pick the same place
+    target, now = os.environ.get("TMUX_PANE", ""), panes()
+    if how not in ("float", "team"): return ""
+    size = out("tmux", "display-message", "-p", "-t", target, "#{window_id} #{window_width} #{window_height}").split()
+    if len(size) != 3: return "no tmux window to show it in"
+    if id in now: return "" if now[id][1] == size[0] else f"its pane is in another window, {now[id][1]}"
+    window, W, H = size[0], int(size[1]), int(size[2])
+    run = run or f"ANTHROPIC_API_KEY= claude attach {shlex.quote(id)}; sleep 2"
+    used = {s for _, w, s in now.values() if w == window}; slot = next(i for i in range(len(used) + 1) if i not in used)
+    w, h = max(50, W * 45 // 100), max(8, H // ROWS); w, h = min(w, W - 2), min(h, H - 2)
+    cols = max(1, W // w); page, place = divmod(slot, ROWS * cols)      # when the window is full, the next page overlaps a little shifted
+    x, y = max(0, W - (place // ROWS + 1) * w - page * 3), min(place % ROWS * h + page, max(0, H - h))
+    if os.environ.get("AGENT_MODE_LAYOUT") == "stack" or W < 100:      # like cards on a phone: each one covers the last but for its title
+        w, h, step = min(W - 2, max(44, W * 60 // 100)), max(8, H * 60 // 100), slot % 6
+        x, y = max(0, min(W - w, (W - w) // 2 + step * 3 - 6)), min(step * 2, max(0, H - h))
+    pane = split(target, [p for p, w, _ in now.values() if w == window], W, H, run) if how == "team" else ""
+    if pane: out("tmux", "select-pane", "-T", name or id, "-t", pane)
+    why = ""
+    if not pane: pane, why = call("tmux", "new-pane", "-d", "-t", target, "-x", str(w), "-y", str(h), "-X", str(x), "-Y", str(y), "-T", name or id, "-P", "-F", "#{pane_id}", run)
+    if not pane: return f"could not open a floating pane, which needs tmux 3.7 or newer ({why})"
+    out("tmux", "set-option", "-p", "-t", pane, "@agent_pane_slot", str(slot)); out("tmux", "set-option", "-p", "-t", pane, "@agent_pane", id)
+    return ""
+
+def hide(id):
+    if p := panes().get(id): out("tmux", "kill-pane", "-t", p[0])
+
+def answer(sid):
+    """The last answer, from Claude Code's session files (not a documented interface; no command prints just the answer)."""
+    text = []
+    for f in (Path.home() / ".claude/projects").glob(f"*/{sid}.jsonl") if sid else []:
+        for line in f.open(errors="replace"):
+            try: d = json.loads(line); parts = d["message"]["content"] if d.get("type") == "assistant" else []
+            except (ValueError, KeyError, TypeError): continue
+            for c in parts:
+                if c.get("type") == "tool_use": text = []
+                elif c.get("type") == "text": text.append(c["text"])
+    return "\n".join(text).strip()
+
+def queue(text):
+    """Leave text for `hook`. False outside a Claude Code session."""
+    if not (sid := os.environ.get("CLAUDE_CODE_SESSION_ID")): return False
+    SAVED.mkdir(parents=True, exist_ok=True)
+    with open(os.open(SAVED / f"pending-{sid}.md", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600), "a") as o: o.write(text + "\n\n")
+    return True
+
+def keep(name, id, text):
+    """Save an answer and queue it for `hook`, which shows it in the conversation that asked for it."""
+    SAVED.mkdir(parents=True, exist_ok=True); os.umask(0o077)
+    f = SAVED / f"{time.strftime('%Y%m%d-%H%M%S')}-{id}.md"; f.write_text(f"## {name or id}\n\n{text}\n")
+    queue(f"## {name or id}\n\n{text if len(text) <= SHOWN_MAX else text[:SHOWN_MAX] + f'{chr(10)}… {f}'}")
+
+def hook():
+    """Claude Code hook (PostToolUse, Stop): print the waiting answers as a message to the user. No model is involved."""
+    try: sid = re.sub(r"[^\w-]", "", json.load(sys.stdin)["session_id"])
+    except (ValueError, KeyError): return
+    f = SAVED / f"pending-{sid}.md"; mine = f.with_suffix(f".{os.getpid()}")
+    try: f.rename(mine)                  # only one of two hooks at the same time gets it
+    except OSError: return
+    text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", "", mine.read_text(errors="replace")); mine.unlink()
+    print(json.dumps({"systemMessage": "agent-mode\n\n" + text.strip()}))
+
+def reporting():
+    """Settings for an agent: when a turn ends it runs `agent-mode done` with its last answer, so nobody has to ask for its state.
+    (Claude Code's own agent_completed notification only comes while `claude agents` is open.)"""
+    h = [{"hooks": [{"type": "command", "command": f"{shlex.quote(str(Path(__file__).resolve()))} done"}]}]
+    return json.dumps({"hooks": {"Stop": h, "StopFailure": h}})
+
+def done():
+    """Hook in an agent (Stop, StopFailure)."""
+    try: e = json.load(sys.stdin); id = re.sub(r"[^\w-]", "", e["session_id"])[:8]
+    except (ValueError, KeyError): return
+    if e.get("background_tasks"): return      # it goes on by itself when they are done
+    os.umask(0o077); EVENTS.mkdir(parents=True, exist_ok=True)
+    tmp = EVENTS / f"{id}.{os.getpid()}"
+    tmp.write_text(json.dumps({"text": e.get("last_assistant_message") or "", "error": e.get("error") or ""})); tmp.rename(EVENTS / f"{id}.json")
+    for f in EVENTS.iterdir():
+        if time.time() - f.stat().st_mtime > 7 * 86400: f.unlink(missing_ok=True)
+
+def finish(id, a, text, why=""):
+    """a: the agent, {} if `claude agents` could not be read, None if it is gone."""
+    name = (a or {}).get("name", "")
+    print(f"=== {id} {name}\n{text or f'(no answer: {why})'}\n", flush=True)
+    if text: keep(name, id, text)
+    if a is not None and (why := call("claude", "stop", id)[1]): print(f"{id} could not be stopped: {why}", file=sys.stderr)      # it keeps its memory otherwise; it stays listed in `claude agents`
+    hide(id); (EVENTS / f"{id}.json").unlink(missing_ok=True)
+
+def wait(ids):
+    failed, idle, look, blind = False, dict.fromkeys(ids, 0), time.monotonic() + LOOK, 0
+    while idle:
+        for id in list(idle):
+            try: e = json.loads((EVENTS / f"{id}.json").read_text())
+            except (OSError, ValueError): continue
+            try: a = agents().get(id)
+            except Unknown: a = {}
+            del idle[id]; failed |= not e["text"]; finish(id, a, e["text"], e["error"] or "empty")
+        if idle and time.monotonic() > look:
+            look = time.monotonic() + LOOK
+            try: now, blind = agents(), 0
+            except Unknown as e:      # says nothing about the agents: go on, their own reports still come
+                if not blind: blind = time.monotonic(); print(f"`claude agents` can't be read, still waiting: {e}", file=sys.stderr, flush=True)
+                if time.monotonic() - blind < GIVE_UP: continue
+                print(f"gave up waiting for {' '.join(idle)}: `claude agents` can't be read ({e}). They may still be working.", flush=True); return True
+            for id in list(idle):
+                a = now.get(id); ended = not a or a.get("status") in ("idle", "waiting") or a.get("state") in ("done", "blocked", "failed", "stopped")
+                idle[id] = idle[id] + 1 if ended else 0
+                if idle[id] < 2 or (EVENTS / f"{id}.json").exists(): continue      # twice, so that the report of the agent comes first
+                text = answer(a["sessionId"]) if a else ""; why = (a.get("waitingFor") or a.get("state")) if a else "not found"
+                del idle[id]; failed |= not text; finish(id, a, text, why)
+        if idle: time.sleep(0.1)
+    return failed
+
+def main(cmd="", *a):
+    if skill := cmd == "switch":      # for the skill, with the first word of the request only. last and stop take more, so Claude runs them
+        word = a[0] if a else ""
+        if word in ("last", "stop"): return print(f"not done yet. Run now: ~/.claude/skills/tmux/scripts/agent-mode {word} [the rest of the request]")
+        cmd = word if word in OLD or word in ("panel", "float", "team", "background", "view", "clean") else "status"
+    cmd = OLD.get(cmd, cmd) or "status"
+    if cmd in ("panel", "float", "team", "background"):
+        for id in (closed := here()): hide(id)
+        text = {"panel": "panel: Claude Code as it is, agents show in the subagent panel below the prompt",
+                "float": "float: agents open in floating panes", "team": "team: agents open in split panes beside this one",
+                "background": "background: agents run unseen, watch them with `claude agents`"}[cmd] + ". For this conversation only."
+        try: live = busy(mine())
+        except Unknown as e: live = {}; text += f"\nWorking agents unknown, `claude agents` can't be read: {e}" + (f"\n{len(closed)} panes closed, not opened again" if closed else "")
+        else:
+            bad = {k: why for k, x in live.items() if (why := show(cmd, k, x.get("name", "")))}
+            if live: text += f"\n{len(live)} working now" + (f", {len(live) - len(bad)} shown" if cmd in ("float", "team") else ", they go on without panes")
+            text += "".join(f"\nnot shown: {k} {live[k].get('name', '')} ({why})" for k, why in bad.items())
+        print(text)
+    elif cmd == "view": print(view())
+    elif cmd == "last": print(last(max(1, min(20, int(a[0]))) if a and a[0].isdigit() else 1))
+    elif cmd in ("stop", "clean"):
+        text, ok = stop(" ".join(a)) if cmd == "stop" else clean(); print(text)
+        if not ok and not skill: sys.exit(1)
+    elif cmd == "status":
+        w = out("tmux", "display-message", "-p", "-t", os.environ.get("TMUX_PANE", ""), "#{window_id}")
+        try: now = busy(agents()); all_, n = len(now), len(now.keys() & started()); work = f"{n} working" + (f" (+{all_ - n} not from this conversation)" if all_ > n else "")
+        except Unknown as e: work = f"working agents unknown, `claude agents` can't be read: {e}"
+        print(f"window {w or '(no tmux)'} · {len(here())} panes · {work}")
+    elif cmd == "run" and a and OLD.get(a[0], a[0]) in ("float", "team", "background") and "--" in a and a[-1] != "--":
+        how, i = OLD.get(a[0], a[0]), a.index("--"); text = " ".join(a[i + 1:]); opts = list(a[1:i])
+        if "--name" not in opts and "-n" not in opts: opts += ["--name", " ".join(text.split())[:40]]
+        if "--settings" not in opts: opts += ["--settings", reporting()]
+        p = subprocess.run(["claude", "--bg", *opts, "--", text], stdin=subprocess.DEVNULL, capture_output=True, text=True, env=ENV)
+        if not (m := re.search(r"backgrounded · (\w+)", p.stdout + p.stderr)): sys.exit((p.stdout + p.stderr).strip() or "could not start the agent")
+        print(m[1], flush=True); record(m[1])
+        if why := show(how, m[1], opts[opts.index("--name") + 1] if "--name" in opts else ""): print(f"{m[1]} works without a pane: {why}", file=sys.stderr)
+    elif cmd == "wait" and a: sys.exit(wait(a))
+    elif cmd == "hook": hook()
+    elif cmd == "done": done()
+    elif cmd == "show" and (len(a) == 2 or len(a) == 4 and a[2] == "--"): sys.exit(show(*a[:2], run="".join(a[3:])) or 0)
+    else: sys.exit(__doc__)
+
+if __name__ == "__main__":
+    try: main(*sys.argv[1:])
+    except Unknown as e:
+        print(f"nothing done: `claude agents` can't be read ({e})"); sys.exit(sys.argv[1:2] != ["switch"])      # a failed command would keep the skill from loading

@@ -24,7 +24,7 @@ The worker follows the caller: the program running in the tmux pane, looked up f
 | paid by | the API key of the model's provider | your Claude subscription, not `ANTHROPIC_API_KEY` |
 | needs | Chrome connected to `bsk` (browser-skill) for searches | a folder that you have trusted in Claude Code |
 
-The panes float and close by themselves when the work is done; `PARALLEL_SHOW=team` puts them side by side, `background` opens none. They need the agent-mode skill.
+The panes float and close by themselves when the work is done; `PARALLEL_SHOW=team` puts them side by side, `background` opens none. They come from the `tmux` skill (`~/.claude/skills/tmux`, or [`skills/tmux`](../../skills/tmux) here if it is not installed).
 
 The smaller model sees every task first. Searches, facts, summaries and short explanations it answers itself; design, root causes and judgment across many sources it
 passes on to the bigger one.

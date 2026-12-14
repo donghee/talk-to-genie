@@ -7,8 +7,9 @@
 |---|---|
 | 웹에서 하나 찾아보기 | Claude Code: `WebSearch`, `WebFetch`. Pi: `bsk` |
 | 여러 개를 한꺼번에 찾아보기 | `parallel-assistant` |
-| 그림, 문서, 영상, 웹 화면 보여 주기 | `imgcat`, `pdfcat`, `vidcat`, `webcat` |
-| 다른 프로그램을 떠 있는 칸에 띄우기 | `popup` |
+| 그림, 문서, 영상, 웹 화면 보여 주기 | `tmux` 스킬의 `imgcat`, `pdfcat`, `vidcat`, `webcat` |
+| 다른 프로그램을 떠 있는 칸에 띄우기 | `tmux` 스킬의 `popup` |
+| 에이전트를 칸으로 보기 (Claude Code 만) | `tmux` 스킬의 `/tmux float`, `team`, `background`, `panel` |
 | 유튜브 검색, 구독, 시청 기록 | `yt-search` |
 | 텔레그램 메시지 보기 | `tgcat`, 내용을 읽을 때는 `tg-read.sh` |
 | 메일, 일정, 드라이브 | `gws` |
@@ -56,7 +57,7 @@ yt-dlp --cookies-from-browser firefox --flat-playlist --playlist-items 1-5 --pri
 
 ## 보여 주기
 
-tmux 의 떠 있는 칸에 보여 준다. 네 개가 모양이 같다: `X 무엇`, `X close`, `X help`. 자세히: [README](examples/term/README.md#files-pictures-and-videos-in-the-terminal)
+`tmux` 스킬의 도구로 tmux 의 떠 있는 칸에 보여 준다. 도구는 `~/.claude/skills/tmux/scripts/` 에 있다. 이름만으로 실행되지 않으면 이 경로를 붙인다. 네 개가 모양이 같다: `X 무엇`, `X close`, `X help`. 자세히: [README](examples/term/README.md#files-pictures-and-videos-in-the-terminal)
 
 | 도구 | 보여 주는 것 | 예 |
 |---|---|---|
@@ -71,8 +72,8 @@ tmux 의 떠 있는 칸에 보여 준다. 네 개가 모양이 같다: `X 무엇
 **`popup`**: 위 도구들이 칸을 띄울 때 쓰는 것. 다른 프로그램도 띄울 수 있다. 이름 하나에 칸 하나다. 자세히: `popup help`
 
 ```bash
-examples/term/popup open build --title "빌드" -- tail -F build.log
-examples/term/popup close build             # 전부 닫기: close --all, 목록: list
+popup open build --title "빌드" -- tail -F build.log
+popup close build             # 목록: list. 전부 닫기: close --all (지니와의 대화 칸도 닫힌다)
 ```
 
 `talk-to-genie live show` 는 지니와의 대화를 이런 칸으로 보여 준다. 라이브를 켜면 저절로 뜬다. 닫기: `live hide`, 켜고 끄기: `live toggle`

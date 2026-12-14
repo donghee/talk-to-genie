@@ -12,7 +12,7 @@
 
 ## 도구
 
-- 그림은 `imgcat`, 문서는 `pdfcat`, 영상은 `vidcat`, 웹 화면은 `webcat`으로 tmux 칸에 보여 준다. 닫기는 `X close`.
+- 보여 주기는 `tmux` 스킬(`~/.claude/skills/tmux`)의 도구로 한다: 그림은 `imgcat`, 문서는 `pdfcat`, 영상은 `vidcat`, 웹 화면은 `webcat`, 다른 프로그램은 `popup`. tmux 칸에 뜬다. 닫기는 `X close`.
 - Pi에는 웹 검색이 없다. `browser-skill`의 `bsk open "https://duckduckgo.com/?q=..." --scope 이름`으로 찾고, 끝나면 `bsk close --scope 이름`으로 닫는다.
 - 찾아보는 일이 여러 개면 `examples/parallel-assistant/parallel-assistant "일 1" "일 2"`로 한꺼번에 한다. 명령 실행과 파일 고치기는 못 한다.
 

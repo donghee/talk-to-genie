@@ -3,11 +3,13 @@ that can show them.
 
 A frame goes straight to each terminal's tty with the Kitty graphics protocol. tmux only provides the empty pane.
 """
-import argparse, base64, fcntl, os, re, signal, struct, subprocess, sys, tempfile, termios, threading, time
+import argparse, base64, fcntl, os, re, shutil, signal, struct, subprocess, sys, tempfile, termios, threading, time
 import popup
 
 NAME = os.path.basename(sys.argv[0])
 HERE = os.path.dirname(os.path.realpath(__file__))
+# talk-to-genie 저장소: 그 서버의 server.pid 로 브라우저 터미널을 알아본다. 없으면 kitty 와 ghostty 에만 그린다
+GENIE = os.environ.get("GENIE_HOME") or os.path.dirname(os.path.realpath(shutil.which("talk-to-genie") or os.path.expanduser("~/.local/bin/talk-to-genie")))
 # 두 그림을 번갈아 쓴다: 새 장면이 그려질 때까지 앞 장면이 남아 있어 깜빡이지 않는다.
 # 번호는 프로그램마다 다르다: 앞 그림을 치우면서 방금 띄운 새 그림까지 지우지 않게
 IDS = tuple(10000 + os.getpid() % 500000 * 2 + i for i in (0, 1))
@@ -42,7 +44,7 @@ def cell(tty):
 
 def targets(o):
     """보낼 터미널 [(tty, "jpg"|"png")], 최근에 쓴 순서. talk-to-genie term 서버 아래에서 도는 tmux 는 브라우저다. 나머지는 tmux 가 터미널에 물어서 안다."""
-    try: server = open(os.path.join(HERE, "..", "..", "server.pid")).read().strip()
+    try: server = open(os.path.join(GENIE, "server.pid")).read().strip()
     except OSError: server = None
     def browser(pid):
         while pid not in ("0", "1", server):

@@ -120,7 +120,8 @@ If the IP or hostname changes, run `talk-to-genie cert -f` and install the new C
   070 number (kat); the call is bridged to Walkie Mic / Walkie Speaker. The user must run `setup` first in their own terminal (it asks
   for secrets). `start` replaces the current page and re-points the 070 number, so ask first. `stop` goes back to the plain server.
 - Pictures from the file-preview tool don't show well in the talk-to-genie term browser terminal. When the user says
-  "브라우저로" (or otherwise asks for the browser or the terminal), show it with `examples/term/imgcat <file> [rows]`.
+  "브라우저로" (or otherwise asks for the browser or the terminal), show it with `imgcat <file> [rows]` of the `tmux` skill
+  (`~/.claude/skills/tmux/scripts/`; if it is not installed: `skills/tmux/scripts/` here).
   All four tools there have the same shape: `X [open] WHAT`, `X close`, `X help`; they return at once. `imgcat` pictures (several at
   once), text; `pdfcat` documents, then `pdfcat next`, `prev`, `page N`; `vidcat` videos and URLs, with sound;
   `webcat` Chrome live through bsk, then `webcat list`, `click`, `scroll`, `back`. They open a floating tmux pane on every attached
