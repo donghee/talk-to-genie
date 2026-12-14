@@ -27,6 +27,7 @@ talk-to-genie live stop       # back to Claude Code's own voice input
 ```
 
 Open `/live` over https, tap the circle, and talk. It is the `/term` page with another hint, which also says when live is off.
+While you are connected with the microphone on, the page keeps the phone's screen on: it loops a silent sound and holds a screen wake lock (https, iOS 16.4 or later).
 `talk-to-genie live` also turns on [talk-to-genie phone](../phone) if it is set up. A call reaches Claude Code in the pane, as on `/term` (walkie-talkie, the default), or Gemini (live): choose on `/phone/options` or with `talk-to-genie phone mode live`.
   `/phone/options` has that choice, the call link and a field to register a number (Korean numbers, five at most; anyone who can open the page can use it). `live stop` leaves the phone on.
 

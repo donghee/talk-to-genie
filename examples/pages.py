@@ -9,7 +9,7 @@
 
 talk-to-genie term, talk-to-genie phone, talk-to-genie live 가 이 서버를 띄운다. 로그인은 없다: 이 주소에 닿는 사람은 누구나 터미널을 쓸 수 있다.
 """
-import json, os, re, sys
+import base64, io, json, os, re, sys, wave
 from urllib.parse import urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -35,7 +35,29 @@ LIVE_CSS = """#n span{display:block}#lw,#lq{font-size:.82rem;color:#999}#lw{marg
 #n #lp{display:inline-block;margin-right:.6rem;padding:.25rem .75rem;border-radius:1rem;background:#1f6f3a;color:#fff;text-decoration:none;white-space:nowrap}
 #n #lp.busy{background:#b26a00}#n #lp[hidden]{display:none}
 """
+def silence():
+    """소리 없는 0.5초 WAV 를 data: 주소로(5 KB)"""
+    b = io.BytesIO()
+    with wave.open(b, "wb") as w: w.setparams((1, 1, 8000, 0, "NONE", None)); w.writeframes(b"\x80" * 4000)      # 8비트 WAV 는 128 이 무음
+    return "data:audio/wav;base64," + base64.b64encode(b.getvalue()).decode()
+
+
 LIVE_JS = """<script>(()=>{      // 앞 스크립트의 이름과 겹치지 않게 묶는다
+// 마이크가 켜진 채 이어져 있는 동안만(원이 파랄 때) 폰 화면이 저절로 꺼지지 않게: 무음을 되풀이해 틀고, 화면 켜 두기(Wake Lock)도 건다.
+// iOS 는 소리만으로는 화면을 켜 두지 않는다. Wake Lock 은 https 와 iOS 16.4 부터이고, 페이지가 가려지면 풀려서 돌아올 때 다시 건다
+const q=new Audio('SILENCE');q.loop=true;let lock=null,asking=false;
+const talking=()=>t.className==='on'&&!!mic&&mic.getTracks().some(x=>x.readyState==='live');
+async function awake(){
+  if(!talking()){q.pause();const l=lock;lock=null;l&&l.release();return}
+  if(q.paused)q.play().catch(()=>{});
+  if(document.hidden||lock||asking||!navigator.wakeLock)return;
+  asking=true;
+  try{const l=await navigator.wakeLock.request('screen');
+    if(talking()){lock=l;l.onrelease=()=>{if(lock===l)lock=null}}else l.release()}catch(e){}      // 저전력 모드에서는 거절될 수 있다
+  asking=false}
+t.addEventListener('click',()=>{if(want&&q.paused)q.play().then(awake,()=>{})});      // iOS: 누른 순간에 한 번 틀어 재생을 열어 둔다. 아직 이어지지 않았으면 awake 가 바로 멈춘다
+new MutationObserver(awake).observe(t,{attributes:true,attributeFilter:['class']});      // 이어짐, 끊김, 끄기
+document.addEventListener('visibilitychange',awake);setInterval(awake,5000);
 const h=document.getElementById('lh'),w=document.getElementById('lw'),p=document.getElementById('lp'),on=h.innerHTML;
 async function live(){let t='Server not reachable',d={};      // 라이브 모델이 꺼져 있으면 말해도 아무도 듣지 않으므로 알려 준다
   try{const r=await fetch('/live/status',{cache:'no-store'});if(r.ok){d=await r.json();t=d.on?on:'<b>Live is off.</b> Run talk-to-genie live on the computer.'}}catch(e){}
@@ -44,11 +66,11 @@ async function live(){let t='Server not reachable',d={};      // 라이브 모�
   w.textContent='Tap the circle to talk here.'+(d.live?' A phone call joins this conversation:':'');
   if(h.dataset.t!==t){h.dataset.t=t;h.innerHTML=t}}
 live();setInterval(live,5000);
-})()</script></body>"""
+})()</script></body>""".replace("SILENCE", silence(), 1)
 LIVE_PAGE = (term.PAGE.replace("<title>Talk To Genie: Term</title>", "<title>Talk To Genie: Live</title>", 1)
              .replace(HINT, LIVE_HINT, 1).replace("</style>", LIVE_CSS + "</style>", 1).replace("</body>", LIVE_JS, 1)
              .replace("fetch('/offer',", "fetch('/offer?to=live',", 1))      # 라이브 전용 장치로 잇는다
-assert all(x in LIVE_PAGE for x in ("Just talk.", "/live/status", "<title>Talk To Genie: Live</title>", "#lp.busy", "/offer?to=live"))
+assert all(x in LIVE_PAGE for x in ("Just talk.", "/live/status", "<title>Talk To Genie: Live</title>", "#lp.busy", "/offer?to=live", "data:audio/wav", "wakeLock"))
 
 # /phone/options: 전화에 쓰는 것을 모은 페이지. 전화를 워키토키(/term 처럼 터미널의 Claude)로 할지 라이브(라이브 모델)로 할지도 여기서 고른다
 PHONE_OPTIONS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
