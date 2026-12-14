@@ -5,7 +5,9 @@
 #   voice: EDGE_VOICE (edge-tts voice name)   ·   log: ~/.cache/claude-tts-simple.log
 [ -n "$CLAUDE_TTS_CHILD" ] && exit 0                  # the summary's own claude -p must not run this again
 # is a browser (/term, /) or a call connected to Walkie Mic? Then speak on Walkie Speaker
-walkie_on(){ local s; s=$(pactl list short sinks 2>/dev/null | awk '$2 == "walkie_mic_sink" {print $1}'); [ -n "$s" ] && pactl list short sink-inputs | awk -v s="$s" '$2 == s {f = 1} END {exit !f}'; }
+# not if /live connected later: the user is talking there, and recording here too would take every word twice
+walkie_on(){ pactl list short sinks 2>/dev/null | awk '$2 == "walkie_mic_sink" {print "w", $1} $2 == "live_mic" {print "l", $1}' | { cat; pactl list short sink-inputs 2>/dev/null; } |
+  awk '$1 == "w" {w = $2; next} $1 == "l" {l = $2; next} $2 == w && $1 + 0 > a {a = $1 + 0} $2 == l && $1 + 0 > b {b = $1 + 0} END {exit !(a > b)}'; }
 # is it switched off? A file made by talk-to-genie live (genie-live) does not count while /term is connected
 off(){ [ -f "$1" ] && ! { grep -qsx genie-live "$1" && walkie_on; }; }
 # the last thing the user said. The answer to a [Call …] job is told by the live model, not here
@@ -15,7 +17,7 @@ off ~/.claude/tts-off && exit 0
 DIR=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 EVENT=$(cat); LAST=$(jq -r '.last_assistant_message // empty' <<< "$EVENT"); TRANSCRIPT=$(jq -r '.transcript_path // empty' <<< "$EVENT")
 [ -z "$LAST" ] && exit 0
-[ -f "$TRANSCRIPT" ] && [[ "$(last_prompt "$TRANSCRIPT")" == "[Call "* ]] && exit 0
+[ -f "$TRANSCRIPT" ] && [[ "$(last_prompt "$TRANSCRIPT")" == *"[Call "[0-9][0-9]:* ]] && exit 0
 umask 077; mkdir -p ~/.cache   # the log holds answer text: keep it private, not in /tmp
 LOG=~/.cache/claude-tts-simple.log; CUR=~/.cache/claude-tts-simple.pid
 

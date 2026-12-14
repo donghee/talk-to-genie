@@ -130,6 +130,8 @@ async def same_origin(request, handler):
     """다른 웹사이트가 이 브라우저를 통해 소리나 터미널에 붙는 것을 막는다."""
     if request.path in ("/offer", "/tty/ws", "/live/numbers", "/live/mode") and urlsplit(request.headers.get("Origin", "")).netloc != request.host:
         raise web.HTTPForbidden()
+    if request.path == "/offer" and request.query.get("to") != "live" and urlsplit(request.headers.get("Referer", "")).path.rstrip("/") == "/live":
+        raise web.HTTPConflict(text="Reload the page")      # 장치를 나누기 전에 연 /live 페이지. 받으면 /term 처럼 Walkie Mic 에 붙는다
     return await handler(request)
 
 

@@ -14,7 +14,7 @@ from aiortc import RTCPeerConnection, RTCSessionDescription, RTCConfiguration, M
 from aiortc.contrib.media import MediaRelay
 import av
 
-import default_audio
+import default_audio, devices
 
 PORT = int(os.environ.get("GENIE_PORT", "8790"))
 SOURCE = os.environ.get("GENIE_SOURCE", "walkie_speaker.monitor")
@@ -27,6 +27,8 @@ CERTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "certs")
 RATE, CH, SAMPLES = 48000, 2, 960            # 20ms 씩
 BYTES = SAMPLES * CH * 2
 log = logging.getLogger("talk-to-genie")
+# 정한 장치에 묶어 둔다. 안 그러면 그 장치가 기본이었다가 바뀔 때(default_audio.py) 새 기본 장치로 따라가서, 브라우저에 엉뚱한 소리가 간다 (2026-12-14 확인)
+PIN = ("--property=node.dont-reconnect=true", "--property=node.dont-fallback=true")
 
 
 class ParecTrack(MediaStreamTrack):
@@ -42,7 +44,7 @@ class ParecTrack(MediaStreamTrack):
     async def _start(self):
         self.proc = await asyncio.create_subprocess_exec(
             "parec", "-d", self.source, "--format=s16le", f"--rate={RATE}", f"--channels={CH}",
-            "--latency-msec=20", "--raw", stdout=asyncio.subprocess.PIPE)
+            "--latency-msec=20", "--client-name=genie-web", *PIN, "--raw", stdout=asyncio.subprocess.PIPE)
 
     async def recv(self):
         if self.proc is None:
@@ -62,14 +64,14 @@ class ParecTrack(MediaStreamTrack):
             self.proc.kill()
 
 
-async def pipe_mic(track, peer, sink=MIC_SINK):
+async def pipe_mic(track, peer, sink=MIC_SINK, local=False):
     """브라우저에서 온 마이크 트랙을 48kHz 모노 s16 으로 바꿔 pacat 으로 sink 에 재생한다."""
-    await default_audio.use(sink)      # 이어져 있는 동안 기본 출력과 입력을 그쪽 장치로
+    if not local: await default_audio.use(sink)      # 이어져 있는 동안 기본 출력과 입력을 그쪽 장치로
     proc = await asyncio.create_subprocess_exec(
         "pacat", "--playback", "-d", sink, "--format=s16le", f"--rate={RATE}", "--channels=1",
-        "--latency-msec=40", "--client-name=genie-web", "--raw", stdin=asyncio.subprocess.PIPE)
+        "--latency-msec=40", "--client-name=" + (default_audio.LOCAL if local else "genie-web"), *PIN, "--raw", stdin=asyncio.subprocess.PIPE)
     rs = av.AudioResampler(format="s16", layout="mono", rate=RATE)
-    log.info("mic from %s: start -> %s", peer, sink)
+    log.info("mic from %s: start -> %s%s", peer, sink, " (this computer)" if local else "")
     try:
         while True:
             frame = await track.recv()
@@ -164,7 +166,16 @@ function retry(now){if(!want)return;drop();set('wait','Reconnecting…');
 async function getMic(){
   if(!canMic||mic&&mic.getTracks().some(x=>x.readyState==='live'))return;      // 전화가 오면 iOS 가 마이크를 끊는다. 그때만 다시 연다
   unmeter();
-  try{mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});}catch(err){mic=null;}
+  const A={echoCancellation:true,noiseSuppression:true,autoGainControl:true},md=navigator.mediaDevices;
+  try{mic=await md.getUserMedia({audio:A});
+    // 이 컴퓨터의 브라우저가 우리 가상 마이크를 잡았으면(기본 입력이 그것일 때) 진짜 마이크로 다시 연다
+    const own=/^(Monitor of )?(Walkie|Live) (Mic|Speaker)/;
+    if(own.test(mic.getAudioTracks()[0].label)){
+      const want=await fetch('/mic').then(r=>r.json()).then(d=>d.label).catch(()=>'');
+      const ds=(await md.enumerateDevices()).filter(d=>d.kind==='audioinput'&&!own.test(d.label)&&!/^Monitor of /.test(d.label)&&d.deviceId!=='default');
+      const d=ds.find(d=>d.label===want)||ds[0];
+      if(d){mic.getTracks().forEach(x=>x.stop());mic=await md.getUserMedia({audio:{...A,deviceId:{exact:d.deviceId}}});}}
+  }catch(err){mic=null;}
   if(mic) try{meter(mic);}catch(err){}
 }
 async function link(){const id=turn;try{await dial(id);}catch(e){if(id===turn)throw e;}}
@@ -202,9 +213,21 @@ async def ca(request):
                             "Content-Disposition": "attachment; filename=talk-to-genie-ca.crt"})
 
 
+def is_local(request):
+    """이 컴퓨터에서 연 브라우저인가: 온 주소가 받은 주소와 같다. 프록시(nginx)를 거쳐 온 것은 알 수 없다."""
+    here = request.transport and request.transport.get_extra_info("sockname")
+    return bool(here) and request.remote == here[0] and "X-Real-IP" not in request.headers and "X-Forwarded-For" not in request.headers
+
+
+async def mic_name(request):
+    """이 컴퓨터의 브라우저가 우리 가상 마이크를 잡았을 때 대신 열 마이크의 이름. 다른 기기에는 알리지 않는다."""
+    return web.json_response({"label": await default_audio.original_mic() if is_local(request) else ""})
+
+
 async def offer(request):
     params = await request.json()
     source, sink = (LIVE_SOURCE, LIVE_MIC_SINK) if request.query.get("to") == "live" else (SOURCE, MIC_SINK)
+    if {source.removesuffix(".monitor"), sink} <= devices.NAMES: await devices.ensure()      # 오래 안 써서 지웠으면 다시 만든다
     pc = RTCPeerConnection(RTCConfiguration(iceServers=[]))
     pcs.add(pc)
 
@@ -214,7 +237,7 @@ async def offer(request):
     async def _():
         log.info("client %s: %s", request.remote, pc.connectionState)
         if pc.connectionState == "connected":      # 실제로 이어진 뒤에만 장치를 연다. 이어지지 못한 연결의 트랙은 끝났다고 알려 주지도 않는다
-            while tracks: mics.append(asyncio.ensure_future(pipe_mic(tracks.pop(), request.remote, sink)))
+            while tracks: mics.append(asyncio.ensure_future(pipe_mic(tracks.pop(), request.remote, sink, is_local(request))))
         if pc.connectionState in ("failed", "closed", "disconnected"):
             for t in mics: t.cancel()              # 안 닫으면 pacat 이 쌓여 PulseAudio 의 연결 수(64)가 꽉 찬다
             await pc.close(); pcs.discard(pc)
@@ -233,6 +256,13 @@ async def offer(request):
     return web.json_response({"sdp": pc.localDescription.sdp, "type": pc.localDescription.type})
 
 
+def drop_tracks():
+    """장치를 지우기 전에 그 소리를 읽던 것을 끝낸다. 다음 연결이 새로 연다."""
+    for t in source_tracks.values():
+        t.stop()
+    source_tracks.clear()
+
+
 async def on_shutdown(app):
     await asyncio.gather(*[pc.close() for pc in pcs])
     for t in source_tracks.values():
@@ -247,6 +277,7 @@ def make_app(page=PAGE):
         return web.Response(text=page, content_type="text/html")
     app.router.add_get("/", index)
     app.router.add_post("/offer", offer)
+    app.router.add_get("/mic", mic_name)
     app.router.add_get("/ca.crt", ca)
     app.on_shutdown.append(on_shutdown)
     return app
@@ -264,6 +295,7 @@ def run(app):
         await web.TCPSite(runner, "0.0.0.0", HTTPS_PORT, ssl_context=sc).start()
         log.info("listening http :%d, https :%d (source %s, mic -> %s)", PORT, HTTPS_PORT, SOURCE, MIC_SINK)
         default_audio.release_later(wait=20)      # 서버가 다시 켜지는 사이에 떠난 브라우저가 있으면 여기서 돌린다
+        await devices.watch(lambda: bool(pcs), drop_tracks)
         await asyncio.Event().wait()
     asyncio.run(main())
 

@@ -19,7 +19,7 @@ PORT = int(os.environ.get("GENIE_PHONE_PORT", "8792"))       # 8790·8791 은 ta
 # 전화가 이어지면 이 tmux 창의 Claude 음성 입력을 켠다 (talk-to-genie term 과 같은 claude-voice-tap). 끄기: VOICE_TAP=0
 TARGET = os.environ.get("GENIE_PHONE_TARGET", "")
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-import default_audio, voice_tap     # / 와 /term 도 같이 쓰는 파일
+import default_audio, devices, voice_tap     # / 와 /term 도 같이 쓰는 파일
 VOICE_TAP = voice_tap.find("GENIE_PHONE_VOICE_TAP")
 BRIDGE_SOURCE = os.environ.get("GENIE_PHONE_BRIDGE_SOURCE", "walkie_speaker.monitor")   # 이 소리를 전화로 보낸다
 BRIDGE_SINK = os.environ.get("GENIE_PHONE_BRIDGE_SINK", "walkie_mic_sink")              # 전화 소리를 여기에 튼다 → Walkie Mic
@@ -243,6 +243,7 @@ class Bridge:
         self.source, self.sink = (LIVE_SOURCE, LIVE_SINK) if self.live else (BRIDGE_SOURCE, BRIDGE_SINK)
 
     async def start(self):
+        if self.sink in devices.NAMES: await devices.ensure()      # 오래 안 써서 지웠으면 다시 만든다
         for kind, name in (("sinks", self.sink), ("sources", self.source)):
             # 없는 장치를 주면 기본 장치로 붙을 수 있어서 먼저 확인한다
             p = await asyncio.create_subprocess_exec("pactl", "list", "short", kind, stdout=asyncio.subprocess.PIPE)

@@ -12,3 +12,4 @@ phone.ready
 .env*
 prev-auto-sink
 prev-auto-source
+devices.used
