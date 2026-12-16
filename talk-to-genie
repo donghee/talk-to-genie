@@ -4,13 +4,15 @@
 #   talk-to-genie server    가상 스피커를 만들고 서버만 띄운다 (소리만, / 페이지) → 브라우저에서 주소 열기
 #   talk-to-genie stop      모두 끈다: live, 전화, 서버(/term 포함). 가상 스피커도 지운다 (기본 출력도 원래대로)
 #   talk-to-genie status
-#   talk-to-genie all       모든 소리를 브라우저로 (기본 출력을 Walkie Speaker로, 기본 입력을 Walkie Mic로)
-#   talk-to-genie local     원래 스피커·마이크로 되돌림
+#   talk-to-genie sound browser   이 컴퓨터의 모든 소리와 마이크를 브라우저로 (기본 출력을 Walkie Speaker로, 기본 입력을 Walkie Mic로)
+#   talk-to-genie sound here      이 컴퓨터의 원래 스피커·마이크로 되돌림
+#   talk-to-genie sound           지금 어디로 가는지. (옛 이름: all = sound browser, local = sound here)
 #   talk-to-genie term      /term 에 터미널 페이지를 켠다. 전화가 켜져 있으면 그대로 둔다
 #   talk-to-genie phone     070 전화 서비스와 /phone 페이지를 켠다
 #   talk-to-genie phone call 전화번호   070 번호로 전화를 건다 (허용한 번호로만, 통화료가 나온다)
 #                       둘 다 / 는 원래 페이지, /term 과 /phone 이 함께 열린다. 끄기: talk-to-genie term|phone stop
 #   talk-to-genie live      라이브 모델이 대화하고 일은 이 tmux 창의 Claude Code 나 Pi 에게 맡긴다 (실험). 전화도 함께 켠다. 끄기: talk-to-genie live stop
+#   talk-to-genie live here     라이브와 이 컴퓨터의 마이크·스피커로 말한다 (헤드폰으로). 브라우저로 돌아가기: talk-to-genie live browser
 #   talk-to-genie test      시험음 2초를 Walkie Speaker로 재생
 #   talk-to-genie cert      https(마이크)용 인증서를 만든다: 이 컴퓨터 이름·IP 로만 쓸 수 있게 제한한 CA + 서버 인증서.
 #                       CA 키는 만든 직후 지운다. certs/ca.crt 를 휴대폰에 설치하고 신뢰로 켠다
@@ -81,18 +83,27 @@ case "$1" in
     [ -f "$PREVSRC" ] && set_default source "$(cat "$PREVSRC")" 2>/dev/null && rm -f "$PREVSRC"
     dev_down
     echo "모두 꺼짐: live, 전화, 서버(터미널 페이지) (가상 스피커 제거, 기본 출력: $(pactl get-default-sink))" ;;
-  all)
-    dev_up      # 오래 안 써서 지워졌을 수 있다
-    take_auto
-    cur=$(pactl get-default-sink); case "$cur" in walkie_speaker|live_speaker) ;; *) echo "$cur" > "$PREV" ;; esac
-    set_default sink walkie_speaker
-    src=$(pactl get-default-source); [ "$src" != walkie_mic ] && echo "$src" > "$PREVSRC"; set_default source walkie_mic
-    echo "소리 → 브라우저, 마이크 ← 브라우저 (되돌리기: $0 local)" ;;
-  local)
-    take_auto
-    [ -f "$PREV" ] && set_default sink "$(cat "$PREV")" && rm -f "$PREV"
-    [ -f "$PREVSRC" ] && set_default source "$(cat "$PREVSRC")" && rm -f "$PREVSRC"
-    echo "기본 출력: $(pactl get-default-sink) · 기본 입력: $(pactl get-default-source)" ;;
+  sound)   # 이 컴퓨터의 소리(다른 앱들)를 어디로: browser 는 브라우저로, here 는 이 컴퓨터로. live 대화는 live here|browser 가 따로 정한다
+    case "$2" in
+      browser)
+        dev_up      # 오래 안 써서 지워졌을 수 있다
+        take_auto
+        cur=$(pactl get-default-sink); case "$cur" in walkie_speaker|live_speaker) ;; *) echo "$cur" > "$PREV" ;; esac
+        set_default sink walkie_speaker
+        src=$(pactl get-default-source); [ "$src" != walkie_mic ] && echo "$src" > "$PREVSRC"; set_default source walkie_mic
+        echo "소리 → 브라우저, 마이크 ← 브라우저 (되돌리기: $0 sound here)" ;;
+      here)
+        take_auto
+        [ -f "$PREV" ] && set_default sink "$(cat "$PREV")" && rm -f "$PREV"
+        [ -f "$PREVSRC" ] && set_default source "$(cat "$PREVSRC")" && rm -f "$PREVSRC"
+        echo "소리와 마이크: 이 컴퓨터 (기본 출력: $(pactl get-default-sink) · 기본 입력: $(pactl get-default-source))" ;;
+      "")
+        case "$(pactl get-default-sink)" in walkie_speaker|live_speaker) w=브라우저 ;; *) w="이 컴퓨터" ;; esac
+        echo "소리와 마이크: $w (기본 출력: $(pactl get-default-sink) · 기본 입력: $(pactl get-default-source)). 바꾸기: $0 sound browser|here" ;;
+      *) echo "사용법: talk-to-genie sound [browser|here]"; exit 1 ;;
+    esac ;;
+  all) exec "$0" sound browser ;;      # 옛 이름
+  local) exec "$0" sound here ;;
   term|phone)   # 뒤에 stop·status·setup·call(phone 만) 이나 start 옵션을 붙일 수 있다. 없으면 start
     M=$1; shift; case "$1" in start|stop|status|setup|call|mode) ;; *) set -- start "$@" ;; esac
     X=$D/examples/phone; export GENIE_PAGES=$D/examples/pages.py   # /, /term, /phone 을 한 서버에서
@@ -110,7 +121,7 @@ case "$1" in
       if python3 "$X/auth.py" ready 2>/dev/null; then "$X/phone" status | grep -q '전화: 받는 중' || "$0" phone start ${2:+"$2"} >/dev/null || echo "Could not turn on the phone: $X/phone.log"; fi
       curl -fs -m 3 -o /dev/null "http://127.0.0.1:$PORT/live/status" || "$0" term start ${2:+"$2"} >/dev/null || exit 1
     fi
-    [ "$1" = start ] && dev_up
+    case "$1" in start) dev_up ;; here) "$D/examples/live/live" status | grep -q '^On' && dev_up ;; esac      # here 는 live_mic 에 마이크를 잇는다. 오래 안 써서 지워졌을 수 있다
     "$D/examples/live/live" "$@" || exit 1
     case "$1" in start|status) addresses '/live Live' Addresses; phone_number Phone ;; esac ;;
   devices)   # 서버가 부른다(devices.py): 오래 안 쓰면 down, 다시 이어지면 up

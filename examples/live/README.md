@@ -24,7 +24,14 @@ talk-to-genie live status
 talk-to-genie live log        # follow the conversation as text
 talk-to-genie live show       # the conversation in a floating pane at the top right of this tmux window (close: live hide; on and off: live toggle). It opens by itself with live; GENIE_LIVE_SHOW=0 if you do not want it. On a small screen it is 5 lines at the top
 talk-to-genie live stop       # back to Claude Code's own voice input
+talk-to-genie live here       # talk through this computer's mic and speaker instead of the browser
+talk-to-genie live browser    # back to the browser
 ```
+
+`live here` connects this computer's default mic to Live Mic and Live Speaker to its default output, with two PipeWire loopbacks (other devices:
+`GENIE_LIVE_HERE_MIC`, `GENIE_LIVE_HERE_SPEAKER`). Use headphones: unlike the browser, nothing cancels the echo, so with a loudspeaker the live model hears itself.
+While it is connected the live model listens, as with the circle on the page; `live browser` or `live stop` disconnects it. It refuses while `sound browser` is on,
+because this computer's defaults are then the browser's own devices.
 
 Open `/live` over https, tap the circle, and talk. It is the `/term` page with another hint, which also says when live is off.
 While you are connected with the microphone on, the page keeps the phone's screen on: it loops a silent sound and holds a screen wake lock (https, iOS 16.4 or later).

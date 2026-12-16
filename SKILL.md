@@ -11,7 +11,7 @@ The browser page plays Walkie Speaker and sends its microphone to Walkie Mic ove
 `/live` has devices of its own, **Live Speaker** (`live_speaker`) and **Live Mic** (`live_mic`): only the live model uses them. Phone calls use Walkie Speaker / Walkie Mic, like `/term`
 (Claude Code listens, the Stop hook answers), or the live devices if the user chose Live on `/phone/options` (same as `talk-to-genie phone mode live|walkie`; used from the next call; walkie-talkie while live is off). `/term` never starts a live conversation.
 While a browser microphone or a call is connected, the server makes its devices the default output (and Walkie Mic the default input), so music and videos play there too; the one that connected last wins.
-The previous defaults come back about 5 s after the last one leaves (`default_audio.py`). `all` is only needed to keep the walkie devices as defaults without a connection.
+The previous defaults come back about 5 s after the last one leaves (`default_audio.py`). `sound browser` is only needed to keep the walkie devices as defaults without a connection.
 
 ## Commands
 
@@ -19,12 +19,15 @@ The previous defaults come back about 5 s after the last one leaves (`default_au
 talk-to-genie status   # virtual devices, server, default output/input
 talk-to-genie start    # everything: server, /term, phone, live, attached to this pane (leaves it alone if all is on already)
 talk-to-genie server   # audio only: create Walkie Speaker / Walkie Mic and start the server (:8790 http, :8791 https)
-talk-to-genie all      # make Walkie Speaker / Walkie Mic the default output and input (previous ones are saved)
-talk-to-genie local    # restore the saved default output and input
+talk-to-genie sound browser   # all Linux sound and mic through the browser: Walkie Speaker / Walkie Mic become the defaults (old name: all)
+talk-to-genie sound here      # restore this computer's own default output and input (old name: local)
+talk-to-genie sound           # where they go now
 talk-to-genie term     # /term: WebRTC button + tmux terminal (stop: talk-to-genie term stop)
 talk-to-genie phone    # answer the 070 number, /phone: call link + terminal (stop: talk-to-genie phone stop)
 talk-to-genie phone call <number>   # call out from the 070 number (allowed numbers only; costs money)
 talk-to-genie live     # /live: Gemini Live talks, this pane (Claude Code or Pi) works (stop: talk-to-genie live stop)
+talk-to-genie live here      # talk to live through this computer's default mic and speaker instead of the browser (headphones: no echo cancelling)
+talk-to-genie live browser   # disconnect them: back to the browser
 talk-to-genie test     # 2 s test tone on Walkie Speaker
 talk-to-genie stop     # stop everything: live, phone, the server (with /term); remove the virtual devices, restore defaults
 talk-to-genie cert     # one-time https certificate for the microphone page (see below)
@@ -76,8 +79,8 @@ The request itself is the approval: run `talk-to-genie phone call <number>` with
    Use `talk-to-genie server` only if the user asks for audio without the terminal.
 2. Tell the user the URL: `https://<ip>:8791` (speaker and microphone). `http://<ip>:8790` also works, listen only.
 3. The user opens it in a browser and **taps the circle once**. The user has to do this step.
-4. If the user wants all Linux sound and mic to go through the browser: `talk-to-genie all`. To undo: `talk-to-genie local`.
-   - `all` saves the original output/input in `prev-default-sink` / `prev-default-source` (running it twice keeps the originals); `local` restores them and deletes the files.
+4. If the user wants all Linux sound and mic to go through the browser: `talk-to-genie sound browser`. To undo: `talk-to-genie sound here`.
+   - `sound browser` saves the original output/input in `prev-default-sink` / `prev-default-source` (running it twice keeps the originals); `sound here` restores them and deletes the files.
    - Default changes are applied asynchronously by WirePlumber; the script waits until they are visible. If you check with `pactl get-default-*` yourself, give it a moment instead of assuming the change failed.
    - Already-playing streams don't move to the new default; only new streams do.
 5. To check the speaker path, ask the user to connect, then run `talk-to-genie test` and ask whether they heard a beep.
@@ -93,12 +96,12 @@ The request itself is the approval: run `talk-to-genie phone call <number>` with
 | Symptom | Cause / fix |
 |---|---|
 | Connected but no sound | The page was opened before a server restart, or the tap didn't start playback. Reload the page and tap again. |
-| Linux sound disappears | Defaults point to the walkie devices (`talk-to-genie all`) but no browser is connected. Reconnect the page or run `talk-to-genie local`. |
+| Linux sound disappears | Defaults point to the walkie devices (`talk-to-genie sound browser`) but no browser is connected. Reconnect the page or run `talk-to-genie sound here`. |
 | Mic button does nothing / "Mic needs https" | The page was opened over http. Use `https://<ip>:8791`. |
 | https page shows a certificate error | The CA is not installed or not trusted on the browser's device (see below), or the IP changed after `cert` was made. |
 | Every restart drops the browser | Expected. Restarting the server closes WebRTC sessions. |
 | Echo from the device speaker into its mic | Use headphones on that device. The page enables browser echo cancellation, but it is not guaranteed. |
-| One app (e.g. `mpv`, TTS) still plays elsewhere (HDMI, old speaker) after `all` | WirePlumber remembers each app's last output and ignores the default for it (`~/.local/state/wireplumber/stream-properties`, e.g. `application.id:mpv`). Check with `pactl list sink-inputs` (look at `Sink:` and `application.name`). Fix: while that app is playing, `pactl move-sink-input <id> walkie_speaker`; WirePlumber then remembers Walkie Speaker for it. After `talk-to-genie local` the app keeps going to Walkie Speaker until you move it back the same way. |
+| One app (e.g. `mpv`, TTS) still plays elsewhere (HDMI, old speaker) after `sound browser` | WirePlumber remembers each app's last output and ignores the default for it (`~/.local/state/wireplumber/stream-properties`, e.g. `application.id:mpv`). Check with `pactl list sink-inputs` (look at `Sink:` and `application.name`). Fix: while that app is playing, `pactl move-sink-input <id> walkie_speaker`; WirePlumber then remembers Walkie Speaker for it. After `talk-to-genie local` the app keeps going to Walkie Speaker until you move it back the same way. |
 
 ## Microphone certificate (one time)
 
@@ -133,7 +136,7 @@ If the IP or hostname changes, run `talk-to-genie cert -f` and install the new C
 ## Rules for the agent
 
 - Never print, copy, or commit `certs/server.key`. `certs/` is git-ignored; keep it that way.
-- Changing the default output/input (`all`, `local`, `stop`) changes what the user hears and which mic every app uses. Say so before doing it, and say how to undo it.
+- Changing the default output/input (`sound browser`, `sound here`, `stop`) changes what the user hears and which mic every app uses. Say so before doing it, and say how to undo it.
 - `talk-to-genie stop` also ends a running live conversation and a phone call. It and server restarts disconnect the browser. Tell the user to reload and tap again.
 - Don't kill the server with `pkill -f <pattern>`: the pattern can match your own shell. Use `talk-to-genie stop` or the PID in `server.pid`.
 - Linux only (PipeWire/PulseAudio `pactl`, `parec`, `pacat`). It does not run on macOS as is.

@@ -35,12 +35,15 @@ For a Pi started in another folder, add it with `--append-system-prompt` or an e
 ```bash
 ./talk-to-genie start    # turn on everything: the server, /term, phone and live (run it in the tmux pane of Claude Code or Pi)
 ./talk-to-genie server   # audio only: create Walkie Speaker / Walkie Mic and start the server (:8790 http, :8791 https)
-./talk-to-genie all      # make Walkie Speaker / Walkie Mic the default output / input
-./talk-to-genie local    # switch defaults back to the original devices
+./talk-to-genie sound browser   # all Linux sound and the mic go through the browser (Walkie Speaker / Walkie Mic become the defaults)
+./talk-to-genie sound here      # back to this computer's own speaker and mic
+./talk-to-genie sound           # where they go now
 ./talk-to-genie term     # /term: the page with a tmux terminal; / stays the plain page (stop: ./talk-to-genie term stop)
 ./talk-to-genie phone    # answer a 070 number and serve /phone (stop: ./talk-to-genie phone stop)
 ./talk-to-genie phone call <number>   # call an allowed number from the 070 number
 ./talk-to-genie live     # /live: talk with Gemini Live, Claude Code or Pi does the work (stop: ./talk-to-genie live stop)
+./talk-to-genie live here      # talk to live through this computer's mic and speaker instead of the browser (headphones)
+./talk-to-genie live browser   # back to the browser
 ./talk-to-genie test     # play a 2 s test tone on Walkie Speaker
 ./talk-to-genie status
 ./talk-to-genie stop     # stop everything (live, phone, the server with /term) and remove the virtual devices
@@ -48,14 +51,17 @@ For a Pi started in another folder, add it with `--append-system-prompt` or an e
 
 Open `http://<linux-ip>:8790` in a browser and tap the circle to listen.
 
-### Default devices: `all` and `local`
+### Default devices: `sound browser` and `sound here`
 
-- `talk-to-genie all` makes **Walkie Speaker** the default output and **Walkie Mic** the default input, so every app (and new audio streams) uses the browser.
-  The previous defaults are saved in `prev-default-sink` / `prev-default-source` next to the script. Running `all` again keeps the original devices; it never saves the walkie devices themselves.
-- `talk-to-genie local` restores the saved output and input and deletes the saved files. `talk-to-genie stop` does the same before removing the virtual devices.
+`sound` decides where the sound of this computer's other apps goes. The live conversation is set apart, by `live here` and `live browser`.
+`all` and `local` are the old names of `sound browser` and `sound here`; they still work.
+
+- `talk-to-genie sound browser` makes **Walkie Speaker** the default output and **Walkie Mic** the default input, so every app (and new audio streams) uses the browser.
+  The previous defaults are saved in `prev-default-sink` / `prev-default-source` next to the script. Running it again keeps the original devices; it never saves the walkie devices themselves.
+- `talk-to-genie sound here` restores the saved output and input and deletes the saved files. `talk-to-genie stop` does the same before removing the virtual devices.
 - PipeWire (WirePlumber) applies a default-device change a moment later, so the script waits (up to 2 s) until the new default is actually visible before reporting.
 - Streams that are already playing stay on their current device; only new streams follow the default.
-- If no browser is connected while `all` is active, Linux audio goes nowhere. Reconnect the page or run `talk-to-genie local`.
+- If no browser is connected while `sound browser` is on, Linux audio goes nowhere. Reconnect the page or run `talk-to-genie sound here`.
 
 ### Virtual devices
 
@@ -73,11 +79,11 @@ Open `http://<linux-ip>:8790` in a browser and tap the circle to listen.
 
 While a browser microphone or a call is connected, its devices are the default ones: Walkie Speaker and Walkie Mic for `/`, `/term` and walkie-talkie calls (so Claude
 Code hears you), Live Speaker for `/live`. With both, the one that connected last. About five seconds after the last one leaves, the previous defaults come back
-(`default_audio.py`; off: `GENIE_AUTO_DEFAULT=0`). What `talk-to-genie all` sets stays until `local`.
+(`default_audio.py`; off: `GENIE_AUTO_DEFAULT=0`). What `talk-to-genie sound browser` sets stays until `sound here`.
 
 Other settings (environment variables): `GENIE_PORT` (8790, http), `GENIE_HTTPS_PORT` (8791), `GENIE_VOICE_TAP=0` (don't start Claude Code's voice input from the plain page).
 
-- They are not persistent: after a reboot or a PipeWire restart, run `talk-to-genie start` again (and `talk-to-genie all` if you want them as defaults).
+- They are not persistent: after a reboot or a PipeWire restart, run `talk-to-genie start` again (and `talk-to-genie sound browser` if you want them as defaults).
 - `talk-to-genie stop` restores the saved defaults and unloads the modules.
 - To remove them by hand:
 

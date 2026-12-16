@@ -30,7 +30,7 @@ async def ensure():
 
 
 async def in_use():
-    """브라우저나 전화가 쓰고 있거나, 사용자가 기본 장치로 쓰는 중인가 (talk-to-genie all). 모르면 그렇다고 본다."""
+    """브라우저나 전화가 쓰고 있거나, 사용자가 기본 장치로 쓰는 중인가 (talk-to-genie sound browser). 모르면 그렇다고 본다."""
     if await default_audio.connected(local=True) != []: return True
     for k in ("sink", "source"):
         if await default_audio.pactl("get-default-" + k) in default_audio.ours(k) | {None}: return True

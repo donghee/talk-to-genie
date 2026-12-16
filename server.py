@@ -110,8 +110,8 @@ html,body{margin:0;height:100%;background:#111;color:#eee;font-family:-apple-sys
 </style></head>
 <body><div id="t"><div id="c"><canvas id="m"></canvas><span id="e">🎧</span></div><div id="s">Tap to connect</div>
 <div id="i">On Linux this shows up as the output device <b>Walkie Speaker</b> and the input device <b>Walkie Mic</b>.<br>
-<code>/talk-to-genie all</code> makes Walkie Speaker and Walkie Mic the default output and input, so all Linux audio and the microphone go through this page.<br>
-<code>/talk-to-genie local</code> switches the defaults back to the original speaker and microphone.</div></div><div id="h"></div>
+<code>talk-to-genie sound browser</code> makes Walkie Speaker and Walkie Mic the default output and input, so all Linux audio and the microphone go through this page.<br>
+<code>talk-to-genie sound here</code> switches the defaults back to the original speaker and microphone.</div></div><div id="h"></div>
 <audio id="a" autoplay playsinline></audio>
 <script>
 // 버튼 하나: 누르면 듣기 + (https 면) 마이크를 한 연결로 켠다. 다시 누르면 끈다. 화면 어디를 눌러도 된다.

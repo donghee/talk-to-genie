@@ -5,7 +5,7 @@
 이 컴퓨터의 브라우저로 이은 것(LOCAL)은 치지 않는다: 그 브라우저의 소리와 마이크가 제자리로 되돌아와 맴돌기 때문이다.
 둘 다 이어져 있으면 나중에 이어진 쪽을 쓴다. 페이지 서버(server.py)와 전화 서버(phone_server.py)가 함께 쓴다. 끄기: GENIE_AUTO_DEFAULT=0
 
-원래 장치는 prev-auto-sink, prev-auto-source 에 적는다. talk-to-genie all 이 쓰는 prev-default-* 와 따로다: all 로 바꾼 것은 끊겨도 그대로 둔다."""
+원래 장치는 prev-auto-sink, prev-auto-source 에 적는다. talk-to-genie sound browser 가 쓰는 prev-default-* 와 따로다: sound browser 로 바꾼 것은 끊겨도 그대로 둔다."""
 import asyncio, json, logging, os, time
 from pathlib import Path
 
@@ -61,7 +61,7 @@ async def use(mic):
             cur, f = await pactl("get-default-" + kind), saved(kind)
             if not cur: continue
             if cur in ours(kind):
-                if not f.exists(): continue      # talk-to-genie all 로 바꾼 것
+                if not f.exists(): continue      # talk-to-genie sound browser 로 바꾼 것
                 f.touch()                        # 방금 누가 이어졌다는 표시: 다른 연결이 끊기며 돌리지 않게
                 if cur != to: await change(kind, to, cur)
                 continue
