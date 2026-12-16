@@ -217,7 +217,9 @@ class Screen(threading.Thread):
                 drop = "\033_Ga=d,d=I,i=%d,q=2\033\\" % IDS[(self.n + 1) % 2] if self.kind == "png" else ""
                 y, x, r, c = at; b64 = base64.b64encode(jpg).decode(); parts = [b64[i:i + 4096] for i in range(0, len(b64), 4096)]
                 # f=100 은 PNG 자리지만 브라우저는 내용을 보고 풀어서 JPEG 도 그린다 (kitty 는 PNG 만). c·r 로 크기를 고정한다
-                head = "a=T,f=100,i=%d,c=%d,r=%d,C=1,q=2," % (IDS[self.n % 2], c, r)
+                # z: 그림을 글자와, 배경색이 있는 칸 밑에 깐다 (kitty: -1073741824 보다 작으면 배경색 칸 밑).
+                # 칸 안은 기본 배경이라 그림이 보이고, 겹친 칸의 테두리 글자([x])와 tmux 메뉴(닫기 확인 "Kill pane?")는 그림 위에 불투명하게 남는다
+                head = "a=T,f=100,i=%d,c=%d,r=%d,C=1,z=-1073741825,q=2," % (IDS[self.n % 2], c, r)
                 self.write("\0337\033[%d;%dH" % (y, x) + "".join("\033_G%sm=%d;%s\033\\" % (head if i == 0 else "q=2,", i < len(parts) - 1, p)
                                                                  for i, p in enumerate(parts)) + drop + "\0338")
                 self.n += 1; self.sent += len(b64)

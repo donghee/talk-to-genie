@@ -3,7 +3,8 @@
 
   imgcat [open] FILE           a picture (the first frame of an animated one)
   imgcat [open] FILE FILE ...  several pictures on one sheet with their names, 20 at a time (--page 2: the next 20)
-  imgcat close                 close it
+  imgcat --keep FILE ...       open another popup and leave the ones already open (several pictures side by side)
+  imgcat close                 close them all
   imgcat help                  this text
 
 Pictures only. Anything else (documents, videos, markdown, text, archives): preview. A number after the files is --rows.
@@ -26,7 +27,8 @@ def sheet(files, page):
 
 
 def main():
-    o = cli(None, ("files", dict(nargs="*", metavar="FILE", help="the pictures; several go on one sheet")), ("--page", dict(type=int, default=1, metavar="N", help="sheet of pictures")))
+    o = cli(None, ("files", dict(nargs="*", metavar="FILE", help="the pictures; several go on one sheet")), ("--page", dict(type=int, default=1, metavar="N", help="sheet of pictures")),
+            ("--keep", dict(action="store_true", help="leave the pictures already shown open; this one gets a popup of its own")))
     f = o.files
     if len(f) > 1 and f[-1].isdigit() and not os.path.exists(f[-1]): o.rows = int(f.pop())      # 맨 뒤의 수는 줄 수
     if not f: die("FILE is missing; see: imgcat help", 2)
@@ -37,7 +39,7 @@ def main():
     if not 1 <= o.page <= n: die("no sheet %d (%d sheets)" % (o.page, n))
     name = os.path.basename(pics[0]) if len(pics) == 1 else "%d pictures" % len(pics) + (", sheet %d of %d (--page N)" % (o.page, n) if n > 1 else "")
     if len(pics) < len(f): name += ", %d left out: not pictures" % (len(f) - len(pics))
-    background(o, "showing " + name)
+    background(o, "showing " + name, alone=not o.keep)
     png, rows = sheet(pics, o.page) if len(pics) > 1 else (run("magick", pics[0] + "[0]", "-auto-orient", "-resize", "2000x2000>", "png:-").stdout, 24)
     if not png: die("cannot read %s as a picture" % os.path.basename(pics[0]))
     w, h = size(png)
