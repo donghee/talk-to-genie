@@ -1,4 +1,4 @@
-"""termpic: what imgcat, vidcat, pdfcat and webcat share: the command line, and pictures in a floating tmux pane on every terminal
+"""termpic: what preview, imgcat, vidcat, pdfcat and webcat share: the command line, and pictures in a floating tmux pane on every terminal
 that can show them.
 
 A frame goes straight to each terminal's tty with the Kitty graphics protocol. tmux only provides the empty pane.
@@ -66,12 +66,13 @@ def cli(rows, *mine):
     argv = ["--" + first] if first in ("close", "help") else argv[1:] if first in ("open", "--open") else argv      # 'open' 이라는 파일은 ./open
     a = argparse.ArgumentParser(prog=NAME, usage=argparse.SUPPRESS, description=sys.modules["__main__"].__doc__.strip(), formatter_class=argparse.RawDescriptionHelpFormatter)
     for name, more in mine: a.add_argument(name, **more)
-    g = a.add_argument_group("where and how (the same for imgcat, vidcat, pdfcat and webcat)")
+    g = a.add_argument_group("where and how (the same for preview, imgcat, vidcat, pdfcat and webcat)")
     g.add_argument("--rows", type=int, metavar="N", default=rows, help="height in lines (default: %s)" % (rows or "fits what is shown"))
     for name, what in (("left", "top left instead of top right"), ("split", "a pane across the top instead of a floating one"), ("browser", "only on talk-to-genie term browsers"),
                        ("all", "also on terminals without a key press for an hour"), ("wait", "stay until it is closed instead of returning at once"), ("close", "the same as: %s close" % NAME)):
         g.add_argument("--" + name, action="store_true", help=what)
     g.add_argument("--to", action="append", default=[], metavar="TTY", help="only on this terminal, like /dev/pts/3 (repeatable)")
+    g.add_argument("--time", type=float, metavar="SEC", help="close by itself after showing for SEC seconds")
     o = a.parse_args(argv); o.argv = argv
     if o.close: print("%s: closed %d" % (NAME, stop())); sys.exit()
     return o
@@ -119,7 +120,7 @@ class Show:
         to = targets(o)
         if not to: die("no attached terminal can show pictures (kitty, ghostty or a talk-to-genie term browser)", 3)
         self.pane = Pane(o.rows or rows, to[0][0], aspect, o.split, o.left); self.screens = [Screen(t, k, aspect, self.pane) for t, k in to]
-        self.png, self.fits, self.seen = b"", {}, {}
+        self.png, self.fits, self.seen = b"", {}, {}; self.end = time.time() + o.time if o.time else None      # --time: 보이기 시작한 뒤 SEC 초에 닫는다
         for s in self.screens: s.start()
 
     def __enter__(self): return self
@@ -148,7 +149,7 @@ class Show:
         for s in self.screens if self.png else []:
             at = s.at(); was, t = self.seen.get(s, (None, 0))
             if at != was or at and s.kind == "jpg" and time.time() - t > 5: self.seen[s] = at, time.time(); s.put(self.fit(s, at[3]) if at else b"")
-        return self.pane.look()
+        return self.pane.look() and not (self.end and time.time() > self.end)
 
 
 def size(png): return int.from_bytes(png[16:20], "big"), int.from_bytes(png[20:24], "big")

@@ -9,7 +9,7 @@
 
 A popup takes the first free corner, has its title in the border (with the mouse: [x] closes it), leaves the keys to the pane below, and is
 fitted again when the window changes size. The lowest 8 lines of the window stay free for the prompt (POPUP_KEEP=N: another number). On a small screen, such as a phone, it spans the top with --small lines.
-imgcat, vidcat, pdfcat, webcat and talk-to-genie live show open their panes with this file too.
+preview, imgcat, vidcat, pdfcat, webcat and talk-to-genie live show open their panes with this file too.
 """
 import argparse, contextlib, fcntl, os, shlex, subprocess, sys
 

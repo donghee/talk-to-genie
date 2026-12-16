@@ -1,6 +1,6 @@
 ---
 name: tmux
-description: "tmux panes for what the user should see. (1) Show things in a floating pane: pictures `imgcat`, documents (PDF, HWP, Office) `pdfcat`, videos and URLs `vidcat`, Chrome live `webcat`, any program `popup`. Use for \"터미널에 보여 줘\", \"떠 있는 칸에 띄워 줘\", \"그림/문서/영상 띄워 줘\", \"칸 닫아 줘\", and for builds, tests and fetches the user should see running. (2) Agent mode: switch where the agents of this conversation run and are shown (subagent panel, floating or split panes, background): `/tmux panel|float|team|background|view|last|stop|clean|status`, \"서브에이전트 패널로\", \"에이전트를 tmux 로 보여 줘\", \"팀메이트 모드처럼\", \"백그라운드로 돌려 줘\", \"에이전트 뷰 띄워 줘\". Once float, team or background was chosen in this conversation, also before starting any agent. Otherwise leave agents to Claude Code as it is."
+description: "tmux panes for what the user should see. (1) Show things in a floating pane: any file `preview` (picks the tool below by file type), pictures `imgcat`, documents (PDF, HWP, Office) `pdfcat`, videos and URLs `vidcat`, Chrome live `webcat`, any program `popup`. Use for \"터미널에 보여 줘\", \"떠 있는 칸에 띄워 줘\", \"그림/문서/영상 띄워 줘\", \"칸 닫아 줘\", and for builds, tests and fetches the user should see running. (2) Agent mode: switch where the agents of this conversation run and are shown (subagent panel, floating or split panes, background): `/tmux panel|float|team|background|view|last|stop|clean|status`, \"서브에이전트 패널로\", \"에이전트를 tmux 로 보여 줘\", \"팀메이트 모드처럼\", \"백그라운드로 돌려 줘\", \"에이전트 뷰 띄워 줘\". Once float, team or background was chosen in this conversation, also before starting any agent. Otherwise leave agents to Claude Code as it is."
 argument-hint: panel | float (on) | team | background (off) | view | last [N] | stop [name] | clean | status
 allowed-tools: Bash(~/.claude/skills/tmux/scripts/agent-mode:*)
 license: Vibecoded
@@ -27,23 +27,26 @@ If it was about showing something, go to "Showing things in a pane". Otherwise t
 
 ## Showing things in a pane
 
-The tools are in `~/.claude/skills/tmux/scripts/`; if they are on PATH, the name alone is enough. The four viewers have the same shape: `X [open] WHAT`, `X close`, `X help`.
+The tools are in `~/.claude/skills/tmux/scripts/`; if they are on PATH, the name alone is enough. The viewers have the same shape: `X [open] WHAT`, `X close`, `X help`.
+When unsure which one fits a file, use `preview`: it hands the file to the right viewer, and shows markdown, text and the like itself.
 They return at once and open a floating pane that leaves the keys to the pane below.
 
 | Tool | Shows | More |
 |---|---|---|
-| `imgcat` | pictures (several on one sheet), text, archives; hands documents and videos on | `--page N`, `--time SEC` |
+| `preview` | any file: pictures → `imgcat`, documents → `pdfcat`, videos and URLs → `vidcat`; markdown (glow), text and code (bat), archive lists and audio info in a pager | `--page N`; `preview close` also closes those three |
+| `imgcat` | pictures only (several on one sheet) | `--page N` |
 | `pdfcat` | PDF, HWP, Word, Excel, PowerPoint, ODF | `next [N]`, `prev [N]`, `page [N\|first\|last]` |
 | `vidcat` | videos and URLs, with sound | `--start SEC`, `--mute` |
 | `webcat` | the user's Chrome live, through bsk | `list`, `click N\|TEXT`, `scroll`, `back`, `--scope NAME` |
 | `popup` | any program in a floating pane, one per name | `open NAME --title T -- COMMAND`, `toggle`, `close NAME`, `list` |
 
+- Every viewer takes `--time SEC`: it closes by itself SEC seconds after it starts showing.
 - Run them from your own pane. Pictures go to every attached terminal that can draw them (kitty, ghostty, a talk-to-genie term browser); exit 3 means there is none. Text and `popup` work in any terminal.
 - An open pane does not mean the user is looking at it.
 - `webcat` leaves login and payment pages grey and slows bsk down: `webcat close` before delicate browser work.
 - Close only what you opened: `popup close --all` also closes the panes of others, such as talk-to-genie's conversation.
 
-`termpic.py` is what the four viewers share. Browser terminals are recognized through the talk-to-genie folder, found by the `talk-to-genie` command or `GENIE_HOME`.
+`termpic.py` is what the viewers share. Browser terminals are recognized through the talk-to-genie folder, found by the `talk-to-genie` command or `GENIE_HOME`.
 
 # Agent mode
 

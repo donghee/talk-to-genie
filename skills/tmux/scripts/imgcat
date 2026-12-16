@@ -1,49 +1,21 @@
 #!/usr/bin/env -S python3 -B
-"""imgcat: show pictures, documents and text in a floating tmux pane.
+"""imgcat: draw pictures in a floating tmux pane.
 
-  imgcat [open] FILE           a picture; text, code, archives and audio info in a pager (q closes it)
+  imgcat [open] FILE           a picture (the first frame of an animated one)
   imgcat [open] FILE FILE ...  several pictures on one sheet with their names, 20 at a time (--page 2: the next 20)
   imgcat close                 close it
   imgcat help                  this text
 
-Documents are handed to pdfcat; videos, animated GIFs and URLs to vidcat. A number after the files is --rows. Needs ImageMagick.
-Exits 3 if no attached terminal can show pictures (text works in any terminal).
+Pictures only. Anything else (documents, videos, markdown, text, archives): preview. A number after the files is --rows.
+Needs ImageMagick. Exits 3 if no attached terminal can show pictures.
 """
 import os, time
-import popup
-from termpic import background, cli, die, DOCS, HERE, run, size, start, stop, tmux, Show
+from termpic import background, cli, die, run, size, start, Show
 
 SHEET = 20      # 한 장에 모으는 그림 수
 
 
-# 글은 그림으로 바꾸지 않고 떠 있는 칸의 less 로 보여 준다. $1 파일, $2 칸 너비
-PAGER = {"markdown": 'if command -v glow >/dev/null; then glow -s dark -w "$2" "$1"; else cat "$1"; fi',
-         "text": 'if command -v bat >/dev/null; then bat --color=always --paging=never --style=numbers --terminal-width "$2" "$1"; else cat "$1"; fi',
-         "archive": 'bsdtar tvf "$1" 2>/dev/null || tar tvf "$1" 2>/dev/null || zipinfo "$1" 2>/dev/null || 7z l "$1" 2>/dev/null || unrar l "$1"',
-         "audio": 'mediainfo "$1" 2>/dev/null || ffprobe -hide_banner "$1" 2>&1'}
-
-
-
-def kind(path):
-    """picture | document | video | archive | audio | text. 나누는 기준은 lf 미리보기와 같다 (file 의 MIME 종류)."""
-    m = run("file", "-Lb", "--mime-type", path).stdout.decode().strip()
-    if m == "application/pdf" or os.path.splitext(path)[1].lower() in DOCS: return "document"
-    if m.startswith("image/"):      # 움직이는 그림은 영상이다
-        n = run("ffprobe", "-v", "error", "-count_packets", "-read_intervals", "%+#3", "-select_streams", "v:0", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", path).stdout.strip()
-        return "video" if m in ("image/gif", "image/webp", "image/png") and n.split(b",")[0] not in (b"", b"0", b"1") else "picture"
-    for name, words in (("video", ("video/",)), ("audio", ("audio/",)), ("archive", ("zip", "x-tar", "x-7z", "x-rar", "x-xz", "x-bzip", "zstd")),
-                        ("text", ("text/", "json", "xml", "javascript", "x-empty", "yaml", "toml", "x-sh", "x-ndjson"))):
-        if any(w in m for w in words): return name
-    die("do not know how to show %s (%s)" % (os.path.basename(path), m))
-
-
-def pager(o, path, what):
-    stop(); t = os.environ.get("TMUX_PANE") or tmux("display-message", "-p", "#{pane_id}")
-    W, H = map(int, (tmux("display-message", "-p", "-t", t, "#{window_width} #{window_height}") or die("tmux is not running")).split())
-    w = max(20, min(110, W * 6 // 10)); h = max(5, min(o.rows or H - 6, H - 4)); what = "markdown" if path.lower().endswith((".md", ".markdown")) else what
-    sh = [*(["timeout", "--foreground", "%g" % o.time] if o.time else []), "sh", "-c", "{ %s; } | LESS= less -R -c -~ -P '%s'" % (PAGER[what], "q\\: close  %pB\\%"), "imgcat", os.path.abspath(path), str(w - 2)]
-    pane = popup.open_popup("imgcat", sh, os.path.basename(path), w, h, left=o.left, split=o.split, target=t)
-    tmux("set-option", "-p", "-t", pane, "@termpic", "imgcat"); print("imgcat: showing %s as text. Stop: q in the pane, or imgcat close" % os.path.basename(path))
+def picture(path): return run("file", "-Lb", "--mime-type", path).stdout.startswith(b"image/")
 
 
 def sheet(files, page):
@@ -54,28 +26,24 @@ def sheet(files, page):
 
 
 def main():
-    o = cli(None, ("files", dict(nargs="*", metavar="FILE", help="what to show; several pictures go on one sheet")), ("--page", dict(type=int, default=1, metavar="N", help="sheet of pictures, or page of a document")),
-            ("--time", dict(type=float, metavar="SEC", help="close by itself after SEC seconds")))
+    o = cli(None, ("files", dict(nargs="*", metavar="FILE", help="the pictures; several go on one sheet")), ("--page", dict(type=int, default=1, metavar="N", help="sheet of pictures")))
     f = o.files
     if len(f) > 1 and f[-1].isdigit() and not os.path.exists(f[-1]): o.rows = int(f.pop())      # 맨 뒤의 수는 줄 수
     if not f: die("FILE is missing; see: imgcat help", 2)
-    if gone := [x for x in f if "://" not in x and not os.path.isfile(x)]: die("no such file: " + ", ".join(gone[:5]))
-    if len(f) == 1:
-        what = "video" if "://" in f[0] else kind(f[0]); other = {"video": "vidcat", "document": "pdfcat"}.get(what)
-        if other: os.execv(os.path.join(HERE, other), [other, *[a for a in o.argv if not (other == "vidcat" and a == "--page")]])
-        if what != "picture": return pager(o, f[0], what)
-        name = os.path.basename(f[0])
-    else:
-        f = [x for x in f if run("file", "-Lb", "--mime-type", x).stdout.startswith(b"image/")] or die("none of these is a picture"); n = -(-len(f) // SHEET)
-        if not 1 <= o.page <= n: die("no sheet %d (%d sheets)" % (o.page, n))
-        name = "%d pictures" % len(f) + (", sheet %d of %d (--page N)" % (o.page, n) if n > 1 else "") + (", %d left out: not pictures" % (len(o.files) - len(f)) if len(f) < len(o.files) else "")
+    if gone := [x for x in f if not os.path.isfile(x)]: die("no such file: " + ", ".join(gone[:5]))
+    pics = [x for x in f if picture(x)]
+    if not pics: die("%s: not a picture; use: preview %s" % ((os.path.basename(f[0]),) * 2) if len(f) == 1 else "none of these is a picture; use: preview FILE")
+    n = -(-len(pics) // SHEET)
+    if not 1 <= o.page <= n: die("no sheet %d (%d sheets)" % (o.page, n))
+    name = os.path.basename(pics[0]) if len(pics) == 1 else "%d pictures" % len(pics) + (", sheet %d of %d (--page N)" % (o.page, n) if n > 1 else "")
+    if len(pics) < len(f): name += ", %d left out: not pictures" % (len(f) - len(pics))
     background(o, "showing " + name)
-    png, rows = sheet(f, o.page) if len(f) > 1 else (run("magick", f[0] + "[0]", "-auto-orient", "-resize", "2000x2000>", "png:-").stdout, 24)
-    if not png: die("cannot read %s as a picture" % os.path.basename(f[0]))
-    w, h = size(png); end = time.time() + (o.time or 1e9)
+    png, rows = sheet(pics, o.page) if len(pics) > 1 else (run("magick", pics[0] + "[0]", "-auto-orient", "-resize", "2000x2000>", "png:-").stdout, 24)
+    if not png: die("cannot read %s as a picture" % os.path.basename(pics[0]))
+    w, h = size(png)
     with Show(o, w / h, rows) as s:
         s.put(png)
-        while s.tick() and time.time() < end: time.sleep(0.5)
+        while s.tick(): time.sleep(0.5)
 
 
 start(main)

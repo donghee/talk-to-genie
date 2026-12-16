@@ -21,7 +21,7 @@ def to_pdf(path):
     """문서를 PDF 로 바꾼다. 내용이 같으면 전에 바꾼 것을 쓴다."""
     ext = os.path.splitext(path)[1].lower()
     if open(path, "rb").read(5) == b"%PDF-": return path
-    if ext not in DOCS: die("not a document: %s (pictures: imgcat, videos: vidcat)" % os.path.basename(path))
+    if ext not in DOCS: die("not a document: %s (pictures: imgcat, videos: vidcat, anything: preview)" % os.path.basename(path))
     os.makedirs(CACHE, mode=0o700, exist_ok=True)
     for f in os.scandir(CACHE):
         if f.name.endswith(".pdf") and f.stat().st_mtime < time.time() - 30 * 86400: os.unlink(f.path)

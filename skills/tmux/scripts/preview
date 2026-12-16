@@ -1,0 +1,75 @@
+#!/usr/bin/env -S python3 -B
+"""preview: show any file in a floating tmux pane, with the tool that fits it.
+
+  preview [open] FILE           pictures → imgcat, documents → pdfcat, videos and URLs → vidcat,
+                                markdown, text, code, archives and audio info → a pager here (q closes it)
+  preview [open] FILE FILE ...  several pictures on one sheet (imgcat)
+  preview close                 close what preview, imgcat, pdfcat and vidcat opened
+  preview help                  this text
+
+The options go on to the tool that shows the file. A number after the files is --rows.
+"""
+import os, sys
+import popup
+from termpic import cli, die, DOCS, HERE, run, start, stop, tmux
+
+TOOLS = ("imgcat", "pdfcat", "vidcat")     # preview 가 넘겨 주는 도구. close 는 이것들도 닫는다
+
+# 글은 그림으로 바꾸지 않고 떠 있는 칸의 less 로 보여 준다. $1 파일, $2 칸 너비
+PAGER = {"markdown": 'if command -v glow >/dev/null; then glow -s dark -w "$2" "$1"; else cat "$1"; fi',
+         "text": 'if command -v bat >/dev/null; then bat --color=always --paging=never --style=numbers --terminal-width "$2" "$1"; else cat "$1"; fi',
+         "archive": 'bsdtar tvf "$1" 2>/dev/null || tar tvf "$1" 2>/dev/null || zipinfo "$1" 2>/dev/null || 7z l "$1" 2>/dev/null || unrar l "$1"',
+         "audio": 'mediainfo "$1" 2>/dev/null || ffprobe -hide_banner "$1" 2>&1'}
+
+
+def kind(path):
+    """picture | document | video | archive | audio | markdown | text. 나누는 기준은 lf 미리보기와 같다 (file 의 MIME 종류)."""
+    if "://" in path: return "video"
+    m = run("file", "-Lb", "--mime-type", path).stdout.decode().strip(); ext = os.path.splitext(path)[1].lower()
+    if m == "application/pdf" or ext in DOCS: return "document"
+    if ext in (".md", ".markdown"): return "markdown"
+    if m.startswith("image/"):      # 움직이는 그림은 영상이다
+        n = run("ffprobe", "-v", "error", "-count_packets", "-read_intervals", "%+#3", "-select_streams", "v:0", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", path).stdout.strip()
+        return "video" if m in ("image/gif", "image/webp", "image/png") and n.split(b",")[0] not in (b"", b"0", b"1") else "picture"
+    for name, words in (("video", ("video/",)), ("audio", ("audio/",)), ("archive", ("zip", "x-tar", "x-7z", "x-rar", "x-xz", "x-bzip", "zstd")),
+                        ("text", ("text/", "json", "xml", "javascript", "x-empty", "yaml", "toml", "x-sh", "x-ndjson"))):
+        if any(w in m for w in words): return name
+    die("do not know how to show %s (%s)" % (os.path.basename(path), m))
+
+
+def hand(tool, argv):
+    os.execv(os.path.join(HERE, tool), [tool, *[a for a in argv if not (tool == "vidcat" and a == "--page")]])
+
+
+def pager(o, path, what):
+    stop(); t = os.environ.get("TMUX_PANE") or tmux("display-message", "-p", "#{pane_id}")
+    W, H = map(int, (tmux("display-message", "-p", "-t", t, "#{window_width} #{window_height}") or die("tmux is not running")).split())
+    w = max(20, min(110, W * 6 // 10)); h = max(5, min(o.rows or H - 6, H - 4))
+    sh = [*(["timeout", "--foreground", "%g" % o.time] if o.time else []), "sh", "-c", "{ %s; } | LESS= less -R -c -~ -P '%s'" % (PAGER[what], "q\\: close  %pB\\%"), "preview", os.path.abspath(path), str(w - 2)]
+    pane = popup.open_popup("preview", sh, os.path.basename(path), w, h, left=o.left, split=o.split, target=t)
+    tmux("set-option", "-p", "-t", pane, "@termpic", "preview"); print("preview: showing %s as %s. Stop: q in the pane, or preview close" % (os.path.basename(path), what))
+
+
+def close_all():
+    n = stop()
+    for t in TOOLS:
+        r = run(os.path.join(HERE, t), "close").stdout.decode().split()
+        n += int(r[-1]) if r and r[-1].isdigit() else 0
+    print("preview: closed %d" % n); sys.exit()
+
+
+def main():
+    if sys.argv[1:2] in (["close"], ["--close"]): close_all()
+    o = cli(None, ("files", dict(nargs="*", metavar="FILE", help="what to show")), ("--page", dict(type=int, default=1, metavar="N", help="sheet of pictures, or page of a document")))
+    f = o.files
+    if len(f) > 1 and f[-1].isdigit() and not os.path.exists(f[-1]): o.rows = int(f.pop())      # 맨 뒤의 수는 줄 수
+    if not f: die("FILE is missing; see: preview help", 2)
+    if gone := [x for x in f if "://" not in x and not os.path.isfile(x)]: die("no such file: " + ", ".join(gone[:5]))
+    if len(f) > 1: hand("imgcat", o.argv)      # 여러 개는 그림 모음. 그림이 아닌 것은 imgcat 이 뺀다
+    what = kind(f[0])
+    tool = {"picture": "imgcat", "document": "pdfcat", "video": "vidcat"}.get(what)
+    if tool: hand(tool, o.argv)
+    pager(o, f[0], what)
+
+
+start(main)
