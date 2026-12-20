@@ -7,7 +7,8 @@ Claude Code or Pi in a tmux pane, keeps talking with you meanwhile, and tells yo
 ```
 browser (/live, WebRTC)      ──▶ Live Mic ──▶ live.py ◀──▶ Gemini Live
              ▲                                  │   │ ask_claude · ask_quick · list_jobs · cancel_job · read_terminal · press_key · call_phone
-             └───────── Live Speaker ◀──────┘   ▼
+             └───────── Live Speaker ◀──────┘   │   live tools: media · login · shortcut · show · android (done right here)
+                                                 ▼
                                                  tmux pane: Claude Code or Pi
 ```
 
@@ -57,6 +58,28 @@ What the program in the pane should know about a call is `NOTE` in `harness.py` 
 again when a browser comes back after more than two minutes, and when the pane starts a new conversation (`/clear` in Claude Code, `/new` in Pi).
 Every other job gets the one-line `BRIEF` (in the same files).
 The tools and the limits on phone calls are in `live.py`.
+
+### Live tools
+
+Handing a job to the pane takes about half a minute (373 jobs in `live.log`: median 28 s; logins 88 s, playback 53 s), almost all of it the agent thinking.
+The live tools skip the pane: Gemini calls them and they run a command right away.
+[`live_tools.py`](live_tools.py) only manages: it finds the shortcuts, describes them to Gemini, asks first when needed, runs them and logs. The work itself is in the executables of `~/.config/talk-to-genie/shortcuts/` (`GENIE_SHORTCUTS`), also `media`, `login`, `show` and `android`, which are not part of this repository.
+A shortcut with `# genie-arg: name[!] type what` lines (`!` required; type `text`, `number`, `yes` or `a|b|c`) is a tool of its own; one without is run through `shortcut`. Exit code 4 means: ask the user first. Each call is logged with its time (`grep "live tool" live.log`).
+
+| tool | does | with | time (2026-12-19) |
+|---|---|---|---|
+| `media` | pause, resume, stop, next, volume, mute; "play X" finds X on YouTube and plays it in a floating pane; "play the playlist X" plays it video after video, then the next playlists found (next/previous video or list) | MPRIS over `busctl`, `wpctl`, `yt-dlp`, `vidcat` | volume 0.02 s, YouTube search 2.2 s |
+| `login` | is this site logged in, log in again | the `auto-login` skill (`--no-person`) | 5 s when Chrome is not connected, instead of 35 s |
+| `shortcut` | runs any other script of that folder | your scripts | as fast as the script |
+| `show` | opens a picture, document, video or page in a floating pane, closes it, turns pages | the `tmux` skill | close 0.35 s |
+| `android` | opens an app of [Waydroid](https://waydro.id), reads the screen, taps by text, back, home, scroll, types | `sudo -n waydroid shell` | tap or key 0.2 s, reading the screen 2.2 s, open 4 s |
+
+- A shortcut is an executable file with `# genie: what it does` near the top; add `# genie-confirm: yes` when it pays, sends, books or deletes. Only these files run,
+  the argument is passed as one argument (no shell), and Gemini sees the list when it connects. Good ones are `bsk recipe` replays of a site flow you do often.
+- `android` needs Waydroid running in a Wayland session (it starts it if there is a `wayland-N` socket) and `sudo` without a password for `waydroid shell`. It sets `EXTERNAL_STORAGE`,
+  without which `uiautomator` dies at once. It opens apps with `am start` (with `monkey` they stayed behind Smart Dock). Korean text cannot be typed yet.
+  Apps that check for root refuse to run in a rooted Waydroid (Magisk): Korail+ did.
+- The code refuses, without `confirmed`, a button like 결제, 예매하기, 예약하기, 발권, 보내기, 삭제, and a shortcut marked `genie-confirm`; Gemini is told to ask you first. Menus like "승차권 예매" are not refused.
 
 Settings (`GENIE_LIVE_…`): `MODEL` (the full API name, default `gemini-4-live`; see below), `VOICE` (`Kore`), `PROMPT` (another prompt file), `MIC_SINK`, `SPEAKER`, `STOP` (`0`: no stop words).
 
@@ -120,5 +143,6 @@ Talks to the real Gemini and to a Claude Code pane you give it, on temporary vir
 ```bash
 uv run --script test_live.py <tmux pane with Claude Code>
 uv run --script test_jobs.py                # listing and cancelling jobs, with fakes
+uv run --script test_live_tools.py          # the live tools and their limits, with fakes; touches nothing
 uv run --script test_call_phone.py [model]   # the call rules; never places a call
 ```

@@ -18,7 +18,7 @@
 
 ## 이 저장소를 고칠 때
 
-- 지니(통화하는 모델)에게 주는 말은 `examples/live/prompt.md`, 하네스를 더하는 곳은 `examples/live/harness.py`와 `examples/parallel-assistant/workers.py`.
+- 지니(통화하는 모델)에게 주는 말은 `examples/live/prompt.md`, 지니가 바로 하는 도구의 관리(찾기, 묻기, 실행, 기록)는 `examples/live/live_tools.py`, 그 도구가 실제로 하는 일은 `~/.config/talk-to-genie/shortcuts/` 의 실행 파일(저장소 밖), 하네스를 더하는 곳은 `examples/live/harness.py`와 `examples/parallel-assistant/workers.py`.
 - 고친 뒤에는 그 예제의 `test_*.py`를 돌린다. 라이브는 다시 켜야 새 코드로 돌고, 다시 켜면 통화가 끊기니 먼저 묻는다.
 - 커밋과 푸시는 시킬 때만 한다. 공개 저장소이니 `.env`, 전화번호, 키를 넣지 않는다.
 
@@ -31,7 +31,11 @@
 - [x] 지니가 시작한 말을 끝까지 한다. 그동안 한 말은 못 듣는다. 되돌리기: `GENIE_LIVE_INTERRUPT=1`
 - [x] 맡긴 일의 목록(`list_jobs`)과 골라서 취소하기(`cancel_job`)
 - [ ] 위 두 가지를 실제 통화에서 확인한다
-- [ ] 날씨, 재생·정지·볼륨은 지니가 맡기지 않고 바로 한다
+- [x] 재생·정지·볼륨, 로그인 확인, 띄우기·닫기, 안드로이드 앱(Waydroid)은 지니가 맡기지 않고 바로 한다 (`~/.config/talk-to-genie/shortcuts/` 의 media, login, show, android)
+- [ ] 날씨도 바로 한다
+- [ ] 라이브 도구를 실제 통화에서 확인한다
+- [ ] 자주 하는 사이트 일(쿠팡 주문 내역, 컬리 배송)을 `bsk recipe` 바로가기로 만든다. Chrome 이 bsk 에 연결돼 있어야 한다
+- [ ] 안드로이드에서 한글 입력, 화면 읽기를 2초보다 빠르게(uiautomator 를 띄워 두는 방식)
 - [ ] 라이브를 다시 켜도 앞 대화를 이어 가고, 지난 대화를 찾을 수 있다
 - [ ] `ask_quick`이 뉴스 사이트를 직접 열어 최신 글을 읽는다
 - [ ] 메시지 보내기: 받는 사람을 이름으로 찾고, 묻고 나서 보낸다

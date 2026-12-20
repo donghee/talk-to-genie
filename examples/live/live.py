@@ -7,6 +7,7 @@
   Live Mic (/live 페이지에서 하는 말) → 라이브 모델 → Live Speaker (/live 페이지에서 들리는 말)
                                            ↕ 도구: ask_claude, ask_quick, read_terminal, press_key, call_phone
                                       tmux 창 (harness.py → claude_code.py, pi.py)
+                                           ↕ 라이브 도구(live_tools.py): 바로가기(~/.config/talk-to-genie/shortcuts 의 media, login, show, android …)를 하네스를 거치지 않고 바로 실행한다
 
 누가 마이크를 이었을 때만 라이브 모델에 접속한다. 사용법은 README.md.
 """
@@ -15,7 +16,7 @@ from array import array
 from pathlib import Path
 from google.genai import types
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import live_model, harness
+import live_model, harness, live_tools
 from harness import run
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "parallel-assistant"))
 import parallel
@@ -47,7 +48,7 @@ OTHER = """
 """
 TOOLS = [{"function_declarations": [
     {"name": "ask_claude", "behavior": "NON_BLOCKING",
-     "description": "tmux 터미널의 Claude 에게 맡긴다. 이 컴퓨터를 만져야 하거나(파일, 코드, 실행, 설정, 메일, 일정, 브라우저, 영상과 소리) 앞 대화를 알아야 하는 일만. 나머지는 ask_quick. 앞일이 안 끝났으면 기다릴 수 있다.",
+     "description": "tmux 터미널의 Claude 에게 맡긴다. 이 컴퓨터를 만져야 하거나(파일, 코드, 실행, 설정, 메일, 일정, 브라우저) 앞 대화를 알아야 하는 일만. 나머지는 ask_quick. 앞일이 안 끝났으면 기다릴 수 있다. 라이브 도구(media, login, shortcut, show, android)로 되는 일은 그것이 훨씬 빠르다.",
      "parameters": {"type": "OBJECT", "properties": {"task": {"type": "STRING", "description": "맡길 일. 한국어로, 그것만 읽고도 알 수 있게"}}, "required": ["task"]}},
     {"name": "ask_quick", "behavior": "NON_BLOCKING",
      "description": "일을 맡기는 기본 도구. 새 일꾼이 바로 시작하고, 여러 개를 한꺼번에 맡길 수 있다. 검색, 뉴스, 사실 확인, 비교, 설명, 글쓰기, 설계와 조언. 이 컴퓨터를 만지지 못하고 앞 대화를 모른다. 못 하는 일이면 저절로 ask_claude 로 넘어간다.",
@@ -55,7 +56,7 @@ TOOLS = [{"function_declarations": [
     {"name": "read_terminal", "behavior": "NON_BLOCKING", "description": "tmux 터미널에 지금 보이는 화면을 읽는다.",
      "parameters": {"type": "OBJECT", "properties": {}}},
     {"name": "press_key", "behavior": "NON_BLOCKING",
-     "description": "터미널에 키를 하나 누른다. 화면에 뜬 선택지를 사용자가 골랐을 때, 또는 list_jobs 에 없는 일(사용자가 터미널에 직접 시킨 일)을 멈추라고 할 때(Escape)만 쓴다. 맡긴 일의 취소는 cancel_job. 영상이나 소리를 끄는 데는 쓰지 않는다: 그건 ask_claude 로 맡긴다.",
+     "description": "터미널에 키를 하나 누른다. 화면에 뜬 선택지를 사용자가 골랐을 때, 또는 list_jobs 에 없는 일(사용자가 터미널에 직접 시킨 일)을 멈추라고 할 때(Escape)만 쓴다. 맡긴 일의 취소는 cancel_job. 영상이나 소리를 끄는 데는 쓰지 않는다: 그건 media 로 한다.",
      "parameters": {"type": "OBJECT", "properties": {"key": {"type": "STRING", "enum": KEYS}}, "required": ["key"]}},
     {"name": "list_jobs", "behavior": "NON_BLOCKING",
      "description": "맡긴 일의 목록: 번호, 누가 하는지, 얼마나 됐는지, 무슨 일인지, 방금 끝난 일. 무엇을 하고 있냐, 어떻게 됐냐고 물을 때와 무엇을 취소할지 고를 때.",
@@ -172,7 +173,7 @@ class Live:
 
     def config(self):
         return types.LiveConnectConfig(
-            response_modalities=["AUDIO"], system_instruction=self.prompt, tools=TOOLS,
+            response_modalities=["AUDIO"], system_instruction=self.prompt, tools=[{"function_declarations": TOOLS[0]["function_declarations"] + live_tools.declarations()}],      # 바로가기 목록은 접속할 때마다 새로
             speech_config={"voice_config": {"prebuilt_voice_config": {"voice_name": VOICE}}, "language_code": "ko-KR"},
             input_audio_transcription={}, output_audio_transcription={},
             realtime_input_config={"activity_handling": "START_OF_ACTIVITY_INTERRUPTS" if INTERRUPT else "NO_INTERRUPTION"},
@@ -241,6 +242,7 @@ class Live:
                 log.info("key pressed: %s", args["key"])
                 await run("tmux", "send-keys", "-t", TARGET, args["key"]); await asyncio.sleep(1); result = "눌렀다. 지금 화면:\n" + (await harness.screen(TARGET))[-2500:]
             elif fc.name == "call_phone": result = await self.phone.call(args.get("last4"), args.get("confirmed") is True, self.wrote)
+            elif fc.name in live_tools.names(): result = await live_tools.call(fc.name, args, TARGET)
             else: result = "없는 도구나 키다"
         except Exception as e:
             log.error("tool failed %s: %s", fc.name, type(e).__name__); result = "실패했다"
