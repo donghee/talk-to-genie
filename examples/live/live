@@ -43,6 +43,12 @@ where(){
   else
     echo "라이브 소리와 마이크: 브라우저 /live (연결: $(joined)). 바꾸기: talk-to-genie live here"
   fi; }
+# 소리 설정은 둘이고 따로 정한다: 지니와의 대화(live here|browser), 다른 앱의 소리(sound here|browser). start 와 status 가 보인다
+sounds(){
+  local out w; out=$(pactl get-default-sink); ours "$out" && w="브라우저" || w="이 컴퓨터 ($(desc sinks "$out"))"
+  where
+  echo "다른 앱 소리(음악, 영상): $w. 바꾸기: talk-to-genie sound browser|here"
+  echo "  둘은 따로 정합니다. 다른 기기의 브라우저가 /live 에 이어져 있는 동안은 다른 앱 소리도 저절로 그쪽으로 가고, 끊기면 돌아옵니다"; }
 loop(){ pactl load-module module-loopback "source=$1" "sink=$2" latency_msec=30 source_dont_move=true sink_dont_move=true "sink_input_properties=application.name=$3" >/dev/null; }
 
 case "$1" in
@@ -60,7 +66,7 @@ case "$1" in
     for _ in $(seq 120); do tail -n +$((N + 1)) "$LOG" | grep -aq ' waiting: ' && break; running || break; sleep 0.5; done   # 첫 실행은 패키지를 받느라 오래 걸린다
     running || { echo "Failed to start:"; tail -n +$((N + 1)) "$LOG" | tail -5; rm -f "$PIDF"; exit 1; }
     echo "On: the live model (${GENIE_LIVE_MODEL:-gemini-4-live}) talks to you once you connect. $WHO in tmux $T does the work. Agents: $PARALLEL_SHOW. Stop: talk-to-genie live stop"
-    where
+    sounds
     [ "$GENIE_LIVE_SHOW" = 0 ] || "$0" show "$T" ;;      # 대화 칸도 띄운다
   _run)   # start 가 뒤에서 부른다. 어떻게 끝나든 읽어 주기를 되돌린다
     quiet_on; trap 'kill $P 2>/dev/null' TERM INT; trap 'quiet_off; here_off' EXIT      # 라이브가 끝나면 이 컴퓨터 마이크도 끊는다
@@ -79,7 +85,7 @@ case "$1" in
     here_off
     if running; then kill "$(cat "$PIDF")"; for _ in $(seq 50); do running || break; sleep 0.1; done; fi
     "$0" hide >/dev/null 2>&1; rm -f "$PIDF"; quiet_off; echo "Off. Back to Claude voice input and reading answers aloud" ;;
-  status|"") running && { echo "On"; where; grep -av -e ' Me: ' -e ' Genie: ' -e ' Pickle: ' -e ' 나: ' -e ' 피클: ' "$LOG" | tail -3; } || echo "Off" ;;
+  status|"") running && { echo "On"; sounds; grep -av -e ' Me: ' -e ' Genie: ' -e ' Pickle: ' -e ' 나: ' -e ' 피클: ' "$LOG" | tail -3; } || echo "Off" ;;
   log) tail -n 40 -f "$LOG" ;;
   show|toggle)      # 작은 화면(폰)에서는 테두리까지 5줄
     python3 -B "$POPUP" "${1/show/open}" genie --title "지니와의 대화" --small 3 --target "${2:-$TMUX_PANE}" -- "$E/live" _view && echo "Conversation pane: talk-to-genie live show, hide, toggle" ;;

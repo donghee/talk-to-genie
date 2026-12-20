@@ -51,6 +51,16 @@ Gemini Live talks with the user and types jobs into this pane as `[Call HH:MM:SS
 through speech recognition and another model: if a job is destructive, sends or pays something, or looks garbled, ask back instead of doing it.
 Answer those in one to three plain sentences, since the answer is spoken. Never put secrets in the answer: it goes to Google.
 Run it when the user asks, from this pane, and tell them the printed address. While it is on, the TTS hook and voice-tap are off; `stop` restores them.
+There are two sound settings, set apart. After `live` (start) or `live status`, explain them to the user in two short lines, with where each goes now (both commands print it):
+
+| Sound | Where it goes | Change |
+|---|---|---|
+| the conversation with Genie (its voice and the user's mic) | the browser on `/live`, or this computer | `talk-to-genie live browser` / `live here` |
+| other apps (music, videos) and the default mic | this computer, or the browser | `talk-to-genie sound here` / `sound browser` |
+
+While a browser on another device is connected to `/live`, the other apps' sound goes there by itself and comes back about 5 s after it leaves; the default mic stays.
+`live here` refuses while the defaults are the browser's devices: run `sound here` first.
+
 If the user hears nothing: `talk-to-genie live status`, then `examples/live/live.log`.
 
 ## Placing a call ("전화 걸어 줘")
