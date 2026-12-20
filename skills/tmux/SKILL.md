@@ -36,12 +36,13 @@ They return at once and open a floating pane that leaves the keys to the pane be
 | `preview` | any file: pictures → `imgcat`, documents → `pdfcat`, videos and URLs → `vidcat`; markdown (glow), text and code (bat), archive lists and audio info in a pager | `--page N`; `preview close` also closes those three |
 | `imgcat` | pictures only (several on one sheet) | `--page N` |
 | `pdfcat` | PDF, HWP, Word, Excel, PowerPoint, ODF | `next [N]`, `prev [N]`, `page [N\|first\|last]` |
-| `vidcat` | videos and URLs, with sound | `--start SEC`, `--mute` |
+| `vidcat` | videos and URLs, with sound; YouTube with Korean subtitles | `--start SEC`, `--mute`, `--no-subs` |
 | `webcat` | the user's Chrome live, through bsk | `list`, `click N\|TEXT`, `scroll`, `back`, `--scope NAME` |
 | `popup` | any program in a floating pane, one per name | `open NAME --title T -- COMMAND`, `toggle`, `close NAME`, `list` |
 
 - Every viewer takes `--time SEC`: it closes by itself SEC seconds after it starts showing.
 - Run them from your own pane. Pictures go to every attached terminal that can draw them (kitty, ghostty, a talk-to-genie term browser); exit 3 means there is none. Text and `popup` work in any terminal.
+- `vidcat` on YouTube: the video's own Korean subtitles, else its original ones translated with `claude -p` (Sonnet; uses the user's plan; about 25 s for a 20-minute video, kept in `~/.cache/vidcat`). It prints which it used, or why there are none; tell the user.
 - An open pane does not mean the user is looking at it.
 - `webcat` leaves login and payment pages grey and slows bsk down: `webcat close` before delicate browser work.
 - Close only what you opened: `popup close --all` also closes the panes of others, such as talk-to-genie's conversation.

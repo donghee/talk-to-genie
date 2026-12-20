@@ -109,7 +109,9 @@ def background(o, what, alone=True):
         p = subprocess.Popen([os.path.realpath(sys.argv[0]), "--wait", *o.argv], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
         while p.poll() is None:
             up = set(panes()) - old
-            if up or time.time() - t > 90: print("%s: %s. Stop: %s close" % (NAME, what if up else "still fetching; it opens when it is ready", NAME)); sys.exit()
+            if up or time.time() - t > 90:
+                if said := os.pread(log.fileno(), 4096, 0).decode(errors="replace").strip(): print(said)      # seek 는 자식이 쓰는 자리까지 옮긴다
+                print("%s: %s. Stop: %s close" % (NAME, what if up else "still fetching; it opens when it is ready", NAME)); sys.exit()
             time.sleep(0.1)
         log.seek(0); print(log.read().decode(errors="replace").strip(), file=sys.stderr); sys.exit(p.returncode)
 
